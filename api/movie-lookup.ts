@@ -95,6 +95,58 @@ Return ONLY JSON:
   }
 }
 
+const SEARCH_KINDS = new Set(['movie', 'tv', 'multi']);
+
+async function tmdbFetch(url: string, attempt = 0): Promise<Response> {
+  const res = await fetch(url);
+  if (res.status === 429 && attempt < 2) {
+    const retryAfter = Number(res.headers.get('retry-after'));
+    const waitMs = Number.isFinite(retryAfter) ? Math.min(retryAfter * 1000, 2000) : 400 * (attempt + 1);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    return tmdbFetch(url, attempt + 1);
+  }
+  return res;
+}
+
+async function handleSearch(req: VercelRequest, res: VercelResponse) {
+  const query = typeof req.query.query === 'string' ? req.query.query.trim() : '';
+  const kindRaw = typeof req.query.kind === 'string' ? req.query.kind.trim() : 'movie';
+  const kind = SEARCH_KINDS.has(kindRaw) ? kindRaw : 'movie';
+  const page = Math.min(Math.max(Number(req.query.page) || 1, 1), 5);
+  const year = typeof req.query.year === 'string' ? req.query.year.trim() : '';
+  const key = tmdbKey();
+
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  if (!query) return res.status(400).json({ error: 'query is required', results: [] });
+  if (!key || key.includes('your_tmdb')) {
+    return res.status(503).json({ error: 'unavailable', results: [] });
+  }
+
+  try {
+    const url = new URL(`${TMDB_BASE}/search/${kind}`);
+    url.searchParams.set('api_key', key);
+    url.searchParams.set('query', query);
+    url.searchParams.set('language', 'en-US');
+    url.searchParams.set('page', String(page));
+    url.searchParams.set('include_adult', 'false');
+    if (year) url.searchParams.set('year', year);
+
+    const found = await tmdbFetch(url.toString());
+    if (!found.ok) {
+      return res.status(found.status).json({ error: 'tmdb', results: [] });
+    }
+    const data = (await found.json()) as { results?: unknown[]; total_results?: number; total_pages?: number };
+    return res.status(200).json({
+      results: Array.isArray(data.results) ? data.results : [],
+      total_results: data.total_results ?? 0,
+      total_pages: data.total_pages ?? 0,
+    });
+  } catch (err) {
+    console.error('movie-lookup search failed:', err);
+    return res.status(502).json({ error: 'failed', results: [] });
+  }
+}
+
 async function handleLookup(req: VercelRequest, res: VercelResponse) {
   const title = String(req.query.title || '').trim();
   const year = String(req.query.year || '').trim();
@@ -183,6 +235,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method === 'POST') return handleAdjacency(req, res);
-  if (req.method === 'GET') return handleLookup(req, res);
+  if (req.method === 'GET') {
+    const searchQuery = typeof req.query.query === 'string' ? req.query.query.trim() : '';
+    if (searchQuery) return handleSearch(req, res);
+    return handleLookup(req, res);
+  }
   return res.status(405).json({ error: 'Method not allowed' });
 }

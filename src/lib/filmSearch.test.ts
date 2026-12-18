@@ -117,7 +117,7 @@ describe('searchFilms', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes('/api/tmdb-search') && url.includes('kind=movie') && url.includes('page=1')) {
+        if (url.includes('/api/movie-lookup') && url.includes('kind=movie') && url.includes('page=1')) {
           return {
             ok: true,
             json: async () => ({
@@ -128,7 +128,7 @@ describe('searchFilms', () => {
             }),
           };
         }
-        if (url.includes('/api/tmdb-search')) {
+        if (url.includes('/api/movie-lookup')) {
           return { ok: true, json: async () => ({ results: [] }) };
         }
         throw new Error(`unexpected fetch ${url}`);
@@ -145,7 +145,7 @@ describe('searchFilms', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes('/api/tmdb-search')) {
+        if (url.includes('/api/movie-lookup')) {
           return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
         }
         if (url.includes('api.themoviedb.org/3/search/movie') && url.includes('page=1')) {

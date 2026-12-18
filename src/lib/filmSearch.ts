@@ -151,7 +151,7 @@ export async function fetchTmdbSearch(
   });
 
   try {
-    const proxied = await fetch(`/api/tmdb-search?${qs.toString()}`, { signal });
+    const proxied = await fetch(`/api/movie-lookup?${qs.toString()}`, { signal });
     if (proxied.ok) return readJson(proxied);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
@@ -249,7 +249,7 @@ export async function hydrateTitle(
     const qs = new URLSearchParams({ query: title, kind: 'movie', page: '1' });
     if (withYear && year) qs.set('year', year);
     try {
-      const proxied = await fetch(`/api/tmdb-search?${qs.toString()}`, { signal });
+      const proxied = await fetch(`/api/movie-lookup?${qs.toString()}`, { signal });
       if (proxied.ok) return readJson(proxied);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err;
