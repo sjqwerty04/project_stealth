@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, X, Check } from 'lucide-react';
 import { FALLBACK_FILMS, posterUrl } from '../lib/fallbackCatalog';
+import { fallbackSearchResults, searchFilms } from '../lib/filmSearch';
 import Skeleton from './ui/Skeleton';
 
 interface Film {
@@ -83,21 +84,17 @@ export default function FilmPickerScroll({ selected, onToggle, maxSelect }: Film
       return;
     }
     try {
-      const res = await fetch(
-        `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&query=${encodeURIComponent(q)}&language=en-US&page=1`
-      );
-      const data = await res.json();
-      setSearchResults((data.results ?? []).map(tmdbResultToFilm));
+      const hits = await searchFilms(q);
+      setSearchResults(hits.map((r) => ({ id: r.id, title: r.title, year: r.year, posterPath: r.posterPath })));
     } catch (e) {
       console.error('TMDB search failed:', e);
-      const needle = q.trim().toLowerCase();
       setSearchResults(
-        FALLBACK_FILMS.filter((f) => f.title.toLowerCase().includes(needle)).map((f) => ({
+        fallbackSearchResults(q).map((f) => ({
           id: f.id,
           title: f.title,
           year: f.year,
           posterPath: f.posterPath,
-        }))
+        })),
       );
     }
   }, []);

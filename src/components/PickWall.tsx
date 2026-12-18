@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 import type { FilmPick } from '../lib/onboarding/state';
 import { getCandidates, tmdbResultToFilm } from '../lib/onboarding/candidates';
 import { FALLBACK_FILMS, posterUrl } from '../lib/fallbackCatalog';
+import { fallbackSearchResults, searchFilms } from '../lib/filmSearch';
 import Skeleton from './ui/Skeleton';
 
 type Wall = 'positive' | 'negative';
@@ -169,17 +170,21 @@ export default function PickWall({ wall, selected, onToggle, searchPlaceholder }
     }
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const key = tmdbKey();
       try {
-        if (!key) throw new Error('no key');
-        const raw = await fetchResults(
-          `${TMDB_BASE}/search/movie?api_key=${key}&query=${encodeURIComponent(q)}&language=en-US&page=1`,
-        );
-        if (!cancelled) setResults(dedupe(raw.map(toPick)));
+        const hits = await searchFilms(q);
+        if (!cancelled) {
+          setResults(dedupe(hits.map((r) => ({ id: r.id, title: r.title, year: r.year, posterPath: r.posterPath }))));
+        }
       } catch {
         if (!cancelled) {
-          const needle = q.toLowerCase();
-          setResults(fallbackFilms().filter((f) => f.title.toLowerCase().includes(needle)));
+          setResults(
+            fallbackSearchResults(q).map((f) => ({
+              id: f.id,
+              title: f.title,
+              year: f.year,
+              posterPath: f.posterPath,
+            })),
+          );
         }
       }
     }, 300);

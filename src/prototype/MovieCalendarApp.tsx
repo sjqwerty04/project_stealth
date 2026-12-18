@@ -33,6 +33,7 @@ import HomeStrip from '../components/HomeStrip';
 import Skeleton from '../components/ui/Skeleton';
 import { useUserInsights } from '../hooks/useUserInsights';
 import { FALLBACK_FILMS, posterUrl } from '../lib/fallbackCatalog';
+import { fallbackSearchResults, searchFilms } from '../lib/filmSearch';
 
 type RatingValue = Verdict | null;
 
@@ -632,64 +633,19 @@ export default function MovieCalendarApp() {
         setIsSearchingMovies(true);
         setSearchError('');
 
-        const endpoint = `${TMDB_BASE}/search/multi`;
-        const url = new URL(endpoint);
-        url.searchParams.set('api_key', TMDB_API_KEY);
-        url.searchParams.set('language', 'en-US');
-        url.searchParams.set('page', '1');
-        url.searchParams.set('query', trimmedQuery);
-        url.searchParams.set('include_adult', 'false');
-
-        const response = await fetch(url.toString(), { signal: controller.signal });
-        if (!response.ok) throw new Error('TMDB request failed');
-
-        const data = await response.json();
+        const hits = await searchFilms(trimmedQuery, controller.signal);
         if (cancelled) return;
 
-        const normalized = (data.results ?? [])
-          .filter((item: any) => item && (item.media_type === 'movie' || item.media_type === 'tv'))
-          .map((item: any) => normalizeTmdbResult(item))
-          .filter((movie: Movie, index: number, arr: Movie[]) => movie.title && arr.findIndex((m) => m.id === movie.id) === index)
-          .slice(0, 20);
-
-        const queryLower = trimmedQuery.toLowerCase();
-        type RankedMovie = {
-          movie: Movie;
-          matchRank: number;
-          popularity: number;
-        };
-
-        const ranked = normalized
-          .map((movie: Movie): RankedMovie => {
-            const titleLower = movie.title.toLowerCase();
-            const cleanTitle = titleLower.replace(/^(the|a|an)\s+/i, '');
-
-            // Calculate match rank: 0 = exact/starts with, 1 = contains, 2 = no match
-            const isExactOrStarts =
-              titleLower === queryLower ||
-              cleanTitle === queryLower ||
-              titleLower.startsWith(queryLower) ||
-              cleanTitle.startsWith(queryLower);
-
-            const containsMatch = titleLower.includes(queryLower) || cleanTitle.includes(queryLower);
-
-            const matchRank = isExactOrStarts ? 0 : containsMatch ? 1 : 2;
-
-            return {
-              movie,
-              matchRank,
-              popularity: movie.popularity ?? 0,
-            };
-          })
-          .sort((a: RankedMovie, b: RankedMovie) => {
-            // Sort by match rank FIRST (lower is better)
-            if (a.matchRank !== b.matchRank) return a.matchRank - b.matchRank;
-            // Then by popularity (higher is better)
-            if (b.popularity !== a.popularity) return b.popularity - a.popularity;
-            // Finally alphabetically
-            return a.movie.title.localeCompare(b.movie.title);
-          })
-          .map((entry: RankedMovie) => entry.movie);
+        const ranked: Movie[] = hits.slice(0, 20).map((item) => ({
+          id: item.id,
+          title: item.title,
+          year: item.year || '----',
+          runtime: item.mediaType === 'tv' ? 'Series' : 'Feature',
+          poster: buildImageUrl(item.posterPath),
+          backdrop: item.backdropPath ? buildImageUrl(item.backdropPath, 'w780') : undefined,
+          mediaType: item.mediaType,
+          popularity: item.popularity,
+        }));
 
         setSearchResults(ranked);
         if (ranked.length === 0) {
@@ -702,12 +658,12 @@ export default function MovieCalendarApp() {
         setSearchError('Unable to reach TMDB right now. Showing local picks.');
         const needle = trimmedQuery.toLowerCase();
         const local = MOCK_DB.filter((m) => m.title.toLowerCase().includes(needle));
-        const extra = FALLBACK_FILMS.filter((f) => f.title.toLowerCase().includes(needle)).map((f) => ({
+        const extra = fallbackSearchResults(trimmedQuery).map((f) => ({
           id: f.id,
           title: f.title,
           year: f.year,
-          runtime: f.runtime,
-          poster: posterUrl(f.posterPath),
+          runtime: FALLBACK_FILMS.find((row) => row.id === f.id)?.runtime || 'Feature',
+          poster: posterUrl(f.posterPath || ''),
           backdrop: f.backdropPath ? posterUrl(f.backdropPath, 'w500') : undefined,
           mediaType: f.mediaType,
         }));
