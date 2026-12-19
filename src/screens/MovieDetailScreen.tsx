@@ -482,8 +482,6 @@ export default function MovieDetailScreen() {
           </button>
         )}
 
-        <div className="h-72" aria-hidden />
-
         <WhereToWatch providers={details.watchProviders} />
 
         {/* Known-for hook — below action buttons, above synopsis */}
