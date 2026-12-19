@@ -124,6 +124,72 @@ h1, h2, h3 {
   padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom));
 }
 
+/* Ask AI chat: above the phone tab bar (50) and above-tabs sheets (60) so the
+   composer is never painted under HOME/HUNT/LIBRARY/YOU. Grid rows keep the
+   footer (chips + input) pinned even when the transcript is long. */
+.movie-chat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+.movie-chat-sheet {
+  position: fixed;
+  z-index: 80;
+  left: 0;
+  right: 0;
+  bottom: var(--movie-chat-kb, 0px);
+  width: min(100%, 480px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  height: min(80dvh, calc(100dvh - var(--movie-chat-kb, 0px)));
+  max-height: calc(100dvh - var(--movie-chat-kb, 0px));
+  overflow: hidden;
+  background: #030712;
+  border-top: 1px solid #1f2937;
+  border-top-left-radius: 1.5rem;
+  border-top-right-radius: 1.5rem;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  transition: transform 300ms ease-out;
+}
+.movie-chat-sheet.is-open {
+  transform: translateY(0);
+}
+.movie-chat-sheet.is-closed {
+  transform: translateY(110%);
+  pointer-events: none;
+}
+.movie-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid #1f2937;
+  min-width: 0;
+}
+.movie-chat-transcript {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.movie-chat-footer {
+  min-width: 0;
+  background: #030712;
+  border-top: 1px solid #1f2937;
+}
+.movie-chat-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: #030712;
+}
+
 .phone-tabbar {
   position: fixed;
   z-index: 50;
