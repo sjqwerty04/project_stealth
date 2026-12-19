@@ -20,5 +20,6 @@ describe('MovieDetailScreen layout', () => {
     // Dock clearance stays at the end of the page, not in the middle of the stack.
     expect(src).toMatch(/space-y-4 px-5 pb-44/);
     expect(src).toContain('data-testid="film-dock"');
+    expect(src).toContain('data-testid="ask-ai-cta"');
   });
 });

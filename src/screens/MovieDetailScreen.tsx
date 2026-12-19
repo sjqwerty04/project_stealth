@@ -464,6 +464,7 @@ export default function MovieDetailScreen() {
             </button>
             <button
               type="button"
+              data-testid="ask-ai-cta"
               onClick={() => setChatOpen(true)}
               className="flex items-center justify-center gap-2 min-h-11 py-3 bg-base-3 border border-line text-fg font-semibold text-sm"
             >
@@ -474,6 +475,8 @@ export default function MovieDetailScreen() {
         )}
         {mediaType !== 'movie' && (
           <button
+            type="button"
+            data-testid="ask-ai-cta"
             onClick={() => setChatOpen(true)}
             className="flex w-full min-h-11 items-center justify-center gap-2 border border-line bg-base-3 py-3.5 text-sm font-semibold text-fg"
           >
@@ -741,6 +744,7 @@ export default function MovieDetailScreen() {
         taste={snapshot.generated.compactForChat || undefined}
         seedQuestion={seedQuestion}
         onSeedConsumed={() => setSeedQuestion(null)}
+        suggestedQuestions={insights.suggestedQuestions}
       />
     </div>
   );

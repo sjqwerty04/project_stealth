@@ -22,7 +22,10 @@ export default function StarterPrompts({ questions, onAsk, visible, embedded = f
       <div className="flex gap-2 overflow-x-auto no-scrollbar pointer-events-auto">
         {questions.map((q, i) => (
           <button
+            type="button"
             key={i}
+            data-testid="starter-prompt"
+            data-question={q}
             onClick={() => onAsk(q)}
             className="flex min-h-11 shrink-0 items-center gap-1.5 border border-line bg-base-2/95 px-3 py-2 text-sm text-fg"
           >
