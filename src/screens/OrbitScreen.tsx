@@ -522,8 +522,8 @@ export default function OrbitScreen() {
   if (isLoading || !watchedReady) {
     return (
       <div 
-        className="fixed inset-0 flex items-center justify-center"
-        style={{ backgroundColor: transitionColor }}
+        className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none touch-none"
+        style={{ backgroundColor: transitionColor, touchAction: 'none' }}
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
@@ -539,8 +539,11 @@ export default function OrbitScreen() {
   return (
     <motion.div
       ref={containerRef}
-      className="fixed inset-0 overflow-hidden"
-      style={{ backgroundColor: currentMovie?.dominantHex || transitionColor }}
+      className="fixed inset-0 z-[60] overflow-hidden overscroll-none touch-none"
+      style={{
+        backgroundColor: currentMovie?.dominantHex || transitionColor,
+        touchAction: 'none',
+      }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

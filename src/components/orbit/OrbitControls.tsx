@@ -21,11 +21,11 @@ export default function OrbitControls({
   return (
     <>
       {/* Top controls bar */}
-      <div className="absolute top-0 left-0 right-0 z-50 p-4 flex items-center justify-between">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 z-50 flex items-center justify-between p-4">
         {/* Exit button */}
         <motion.button
           onClick={onExit}
-          className="p-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white/70 hover:text-white hover:bg-black/70 transition-colors"
+          className="pointer-events-auto p-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white/70 hover:text-white hover:bg-black/70 transition-colors"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
         >
@@ -36,7 +36,7 @@ export default function OrbitControls({
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-3"
+          className="pointer-events-auto flex items-center gap-3"
         >
           {/* History indicator */}
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10">
@@ -63,7 +63,7 @@ export default function OrbitControls({
       </div>
 
       {/* Bottom hint bar */}
-      <div className="absolute bottom-0 left-0 right-0 z-50 p-4">
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-50 p-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
