@@ -52,8 +52,8 @@ export default function OrbitCard({
 
   return (
     <motion.div
-      className="absolute inset-0 flex flex-col items-center overflow-y-auto px-6 pb-24 pt-20"
-      style={{ pointerEvents: isActive ? 'auto' : 'none' }}
+      className="absolute inset-0 flex flex-col items-center overflow-hidden overscroll-none touch-none px-6 pb-24 pt-20"
+      style={{ pointerEvents: isActive ? 'auto' : 'none', touchAction: 'none' }}
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9 }}
@@ -95,8 +95,9 @@ export default function OrbitCard({
             <img
               src={posterUrl}
               alt={movie.title}
-              className="h-96 max-h-[40vh] w-64 object-cover"
+              className="h-96 max-h-[40vh] w-64 touch-none select-none object-cover"
               loading="eager"
+              draggable={false}
             />
           ) : (
             <div 

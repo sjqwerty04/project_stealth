@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, useMotionValue, useTransform, animate, type PanInfo, AnimatePresence } from 'framer-motion';
 import type { Verdict } from '../../lib/library';
 import type { TasteSnapshot } from '../../lib/taste/types';
+import { resolveOrbitSwipeDirection } from '../../lib/orbitSwipe';
 import { useOrbitStore, type SwipeDirection } from '../../stores/orbitStore';
 import OrbitCard from './OrbitCard';
 
@@ -15,7 +16,6 @@ interface OrbitCardStackProps {
   isTransitioning: boolean;
 }
 
-const SWIPE_THRESHOLD = 0.3; // 30% of screen
 const LONG_PRESS_DURATION = 500; // ms
 type TimeoutId = ReturnType<typeof setTimeout>;
 
@@ -52,20 +52,13 @@ export default function OrbitCardStack({
   const currentNode = history[historyIndex];
   const isSaved = currentNode?.saved || false;
 
-  // Determine swipe direction from offset
-  const getSwipeDirection = (offsetX: number, offsetY: number): SwipeDirection | null => {
-    const threshold = Math.min(window.innerWidth, window.innerHeight) * SWIPE_THRESHOLD;
-    
-    if (Math.abs(offsetX) > Math.abs(offsetY)) {
-      if (offsetX < -threshold) return 'left';
-      if (offsetX > threshold) return 'right';
-    } else {
-      if (offsetY < -threshold) return 'up';
-      if (offsetY > threshold) return 'down';
-    }
-    
-    return null;
-  };
+  const getSwipeDirection = (
+    offsetX: number,
+    offsetY: number,
+    velocityX = 0,
+    velocityY = 0,
+  ): SwipeDirection | null =>
+    resolveOrbitSwipeDirection(offsetX, offsetY, velocityX, velocityY);
 
   // Handle drag start
   const handleDragStart = useCallback(() => {
@@ -83,7 +76,7 @@ export default function OrbitCardStack({
   }, [onLongPress, isDragging, x]);
 
   // Handle drag
-  const handleDrag = useCallback((_: any, info: PanInfo) => {
+  const handleDrag = useCallback((_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     // Cancel long press if user moves too much
     if (Math.abs(info.offset.x) > 20 || Math.abs(info.offset.y) > 20) {
       if (longPressTimer.current) {
@@ -98,7 +91,7 @@ export default function OrbitCardStack({
   }, []);
 
   // Handle drag end
-  const handleDragEnd = useCallback((_: any, info: PanInfo) => {
+  const handleDragEnd = useCallback((_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     setIsDragging(false);
     setSwipeHint(null);
     
@@ -108,7 +101,12 @@ export default function OrbitCardStack({
       longPressTimer.current = null;
     }
     
-    const direction = getSwipeDirection(info.offset.x, info.offset.y);
+    const direction = getSwipeDirection(
+      info.offset.x,
+      info.offset.y,
+      info.velocity.x,
+      info.velocity.y,
+    );
     
     if (direction && !isTransitioning) {
       const releasedAt = performance.now();
@@ -162,7 +160,7 @@ export default function OrbitCardStack({
   if (!currentMovie) return null;
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden overscroll-none touch-none">
       {/* Direction hint overlays */}
       <motion.div
         className="absolute left-0 top-0 bottom-0 w-24 pointer-events-none"
@@ -217,16 +215,19 @@ export default function OrbitCardStack({
         {cardVisible && (
           <motion.div
             key={currentMovie.id}
-            className="absolute inset-0 cursor-grab active:cursor-grabbing"
+            data-testid="orbit-swipe-surface"
+            className="absolute inset-0 cursor-grab touch-none overscroll-none active:cursor-grabbing"
             style={{
               x,
               y,
               rotateX,
               rotateY,
               transformPerspective: 1000,
+              touchAction: 'none',
             }}
             drag={!isTransitioning}
-            dragElastic={0.1}
+            dragElastic={0.45}
+            dragMomentum={false}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             onDragStart={handleDragStart}
             onDrag={handleDrag}
