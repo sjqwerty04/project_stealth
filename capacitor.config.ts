@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.moviecally.app',
+  appId: 'app.selects.film',
   appName: 'Selects',
   webDir: 'dist',
   ios: {
