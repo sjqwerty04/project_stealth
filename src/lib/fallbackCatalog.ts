@@ -77,8 +77,8 @@ export function fallbackByQuery(query: string) {
   return hits.length ? hits : FALLBACK_FILMS;
 }
 
-export function fallbackById(id: number) {
-  return FALLBACK_FILMS.find((f) => f.id === id) ?? FALLBACK_FILMS[0];
+export function fallbackById(id: number): FallbackFilm | null {
+  return FALLBACK_FILMS.find((f) => f.id === id) ?? null;
 }
 
 export function posterUrl(path: string, size: 'w200' | 'w500' = 'w200') {

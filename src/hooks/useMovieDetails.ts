@@ -281,6 +281,11 @@ export function useMovieDetails() {
     } catch (err) {
       console.error('Failed to fetch movie details:', err);
       const film = fallbackById(movieId);
+      if (!film) {
+        setDetails(null);
+        setError('Could not load this film');
+        return null;
+      }
       const fallback: MovieDetails = {
         id: film.id,
         title: film.title,
