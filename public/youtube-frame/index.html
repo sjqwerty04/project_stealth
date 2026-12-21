@@ -3,93 +3,103 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Selects trailer</title>
     <style>
-      html, body, #player { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+      html, body, iframe { margin: 0; width: 100%; height: 100%; background: #000; border: 0; overflow: hidden; }
     </style>
   </head>
   <body>
-    <div id="player"></div>
     <script>
       const params = new URLSearchParams(location.search);
       const videoId = params.get('v') || '';
-      let player = null;
+      let wantPlay = true;
+      let widgetId = 1;
 
       function post(message) {
         parent.postMessage(Object.assign({ source: 'selects-yt' }, message), '*');
       }
 
-      function onYouTubeIframeAPIReady() {
-        if (!videoId || !window.YT || !window.YT.Player) {
-          post({ type: 'error', code: 0 });
-          return;
-        }
-        player = new YT.Player('player', {
-          videoId: videoId,
-          width: '100%',
-          height: '100%',
-          playerVars: {
-            autoplay: 1,
-            mute: 1,
-            controls: 0,
-            loop: 1,
-            playlist: videoId,
-            playsinline: 1,
-            rel: 0,
-            modestbranding: 1,
-            iv_load_policy: 3,
-            fs: 0,
-            enablejsapi: 1,
-          },
-          events: {
-            onReady: function (event) {
-              event.target.mute();
-              event.target.playVideo();
-              post({ type: 'ready' });
-            },
-            onError: function (event) {
-              post({ type: 'error', code: event.data });
-            },
-            onStateChange: function (event) {
-              post({ type: 'state', state: event.data });
-              if (playing && (event.data === -1 || event.data === 5)) player.playVideo();
-            },
-          },
-        });
+      function command(func, args) {
+        const frame = document.querySelector('iframe');
+        if (!frame || !frame.contentWindow) return;
+        frame.contentWindow.postMessage(JSON.stringify({
+          event: 'command',
+          func: func,
+          args: args || [],
+          id: widgetId,
+          channel: 'widget',
+        }), '*');
       }
 
-      let playing = true;
+      function run(name) {
+        if (name === 'mute') command('mute');
+        if (name === 'unMute') command('unMute');
+        if (name === 'playVideo' || name === 'play') {
+          wantPlay = true;
+          command('playVideo');
+        }
+        if (name === 'pauseVideo' || name === 'pause') {
+          wantPlay = false;
+          command('pauseVideo');
+        }
+        if (name === 'seekTo') command('seekTo', [0, true]);
+      }
 
-      function run(command) {
-        if (!player || !command) return;
-        if (command === 'mute') player.mute();
-        if (command === 'unMute') player.unMute();
-        if (command === 'playVideo' || command === 'play') {
-          playing = true;
-          player.playVideo();
-        }
-        if (command === 'pauseVideo' || command === 'pause') {
-          playing = false;
-          player.pauseVideo();
-        }
-        if (command === 'seekTo') player.seekTo(0, true);
+      if (!videoId) {
+        post({ type: 'error', code: 0 });
+      } else {
+        const src = new URL('https://www.youtube-nocookie.com/embed/' + videoId);
+        src.searchParams.set('autoplay', '1');
+        src.searchParams.set('mute', '1');
+        src.searchParams.set('playsinline', '1');
+        src.searchParams.set('controls', '0');
+        src.searchParams.set('rel', '0');
+        src.searchParams.set('modestbranding', '1');
+        src.searchParams.set('iv_load_policy', '3');
+        src.searchParams.set('loop', '1');
+        src.searchParams.set('playlist', videoId);
+        src.searchParams.set('enablejsapi', '1');
+        src.searchParams.set('origin', location.origin);
+        const frame = document.createElement('iframe');
+        frame.src = src.toString();
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+        frame.title = 'Trailer';
+        document.body.appendChild(frame);
+        post({ type: 'boot', state: 3 });
       }
 
       window.addEventListener('message', function (event) {
-        if (!player) return;
         let data = event.data;
         if (typeof data === 'string') {
           try { data = JSON.parse(data); } catch (err) { return; }
         }
         if (!data || typeof data !== 'object') return;
+
+        if (data.event) {
+          if (typeof data.id === 'number') widgetId = data.id;
+          if (data.event === 'initialDelivery' || data.event === 'onReady') {
+            event.source && event.source.postMessage(JSON.stringify({
+              event: 'listening',
+              id: widgetId,
+              channel: 'widget',
+            }), '*');
+            command('mute');
+            if (wantPlay) command('playVideo');
+            post({ type: 'ready' });
+          }
+          if (data.event === 'onStateChange' || (data.info && typeof data.info.playerState === 'number' && data.event === 'infoDelivery')) {
+            const state = data.event === 'onStateChange' ? data.info : data.info.playerState;
+            post({ type: 'state', state: state });
+            if (wantPlay && (state === -1 || state === 5)) command('playVideo');
+          }
+          if (data.event === 'onError') post({ type: 'error', code: data.info });
+          return;
+        }
+
         run(data.func);
         if (data.type && data.type !== data.func) run(data.type);
       });
-
-      if (!videoId) post({ type: 'error', code: 0 });
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      document.head.appendChild(script);
     </script>
   </body>
 </html>

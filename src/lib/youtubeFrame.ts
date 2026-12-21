@@ -24,5 +24,6 @@ export function coverReady(input: {
 export function youtubeFrameUrl(videoId: string, origin = IOS_API_BASE): string {
   const url = new URL('/youtube-frame/', origin);
   url.searchParams.set('v', videoId);
+  url.searchParams.set('rev', '3');
   return url.toString();
 }

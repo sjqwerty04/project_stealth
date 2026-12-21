@@ -22,7 +22,7 @@ describe('youtube frame', () => {
 
   it('points the frame at the production origin and the video id', () => {
     expect(youtubeFrameUrl('abc123')).toBe(
-      'https://selects-film.vercel.app/youtube-frame/?v=abc123',
+      'https://selects-film.vercel.app/youtube-frame/?v=abc123&rev=3',
     );
   });
 });
