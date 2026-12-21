@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { forwardRef, useEffect, useRef } from 'react';
-import { coverReady, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from '../lib/youtubeFrame';
+import { posterHold, readTrailerMessage, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from '../lib/youtubeFrame';
 
 type Props = {
   videoId: string;
@@ -174,7 +174,10 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
     iframe.src = youtubeFrameUrl(videoId);
     iframe.title = title;
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
     cropIframe(iframe);
+    // The still covers this. Opacity 0 keeps WKWebView from painting the player at all.
+    iframe.style.opacity = '1';
     mount.replaceChildren(iframe);
     setRef(iframe);
     let revealed = false;
@@ -182,17 +185,24 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
     let sawPlaying = false;
     const started = performance.now();
     const reveal = () => {
-      if (revealed || !coverReady({ failed, sawPlaying, elapsedMs: performance.now() - started, holdMs })) return;
+      if (revealed) return;
+      const decision = posterHold({
+        failed,
+        sawPlaying,
+        elapsedMs: performance.now() - started,
+        holdMs,
+      });
+      if (decision !== 'drop') return;
       revealed = true;
       iframe.style.opacity = '1';
       if (posterRef.current) posterRef.current.style.opacity = '0';
       onRevealRef.current?.(true);
     };
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { source?: string; type?: string; state?: number };
-      const next = trailerReveal(data || {});
+      const next = trailerReveal(readTrailerMessage(event.data));
       if (next === 'hide') {
         failed = true;
+        revealed = false;
         iframe.style.opacity = '0';
         if (posterRef.current) posterRef.current.style.opacity = '1';
         return;
@@ -234,7 +244,7 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
           ref={posterRef}
           src={poster}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 z-10 h-full w-full object-cover"
           style={{ transition: `opacity ${COVER_FADE_MS}ms ease` }}
         />
       ) : null}

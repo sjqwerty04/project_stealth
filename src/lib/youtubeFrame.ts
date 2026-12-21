@@ -30,6 +30,40 @@ export function coverReady(input: {
   return !input.failed && input.sawPlaying && input.elapsedMs >= input.holdMs;
 }
 
+/**
+ * The native player is painted underneath the still. Drop the still once playback
+ * is confirmed, or once the player has had time to paint. An error keeps the still.
+ */
+export function posterHold(input: {
+  failed: boolean;
+  sawPlaying: boolean;
+  elapsedMs: number;
+  holdMs: number;
+}): 'keep' | 'drop' {
+  if (input.failed) return 'keep';
+  if (coverReady(input)) return 'drop';
+  if (input.elapsedMs >= Math.max(input.holdMs + 2000, 3500)) return 'drop';
+  return 'keep';
+}
+
+export function readTrailerMessage(data: unknown): { source?: string; type?: string; state?: number } {
+  let value = data;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  if (!value || typeof value !== 'object') return {};
+  const record = value as { source?: unknown; type?: unknown; state?: unknown };
+  return {
+    source: typeof record.source === 'string' ? record.source : undefined,
+    type: typeof record.type === 'string' ? record.type : undefined,
+    state: typeof record.state === 'number' ? record.state : undefined,
+  };
+}
+
 export function youtubeFrameUrl(videoId: string, origin = IOS_API_BASE): string {
   const url = new URL('/youtube-frame/', origin);
   url.searchParams.set('v', videoId);
