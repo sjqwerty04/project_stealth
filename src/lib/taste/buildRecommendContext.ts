@@ -28,6 +28,8 @@ export function emptySnapshot(): TasteSnapshot {
       insightCards: [],
       lastPicks: [],
       lastPicksAt: null,
+      lastPicksDayKey: null,
+      recentShownPicks: [],
     },
   };
 }

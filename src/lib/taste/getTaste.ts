@@ -1,7 +1,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { emptySnapshot, axisFromUnknown } from './buildRecommendContext';
-import type { HistoryItem, LibraryStats, TastePick, TasteSnapshot } from './types';
+import type { HistoryItem, LibraryStats, ShownPick, TastePick, TasteSnapshot } from './types';
 
 function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
@@ -85,9 +85,27 @@ export function parseSnapshot(raw: unknown): TasteSnapshot {
       insightCards: asStringArray(generated.insightCards),
       lastPicks: parsePicks(generated.lastPicks),
       lastPicksAt: typeof generated.lastPicksAt === 'number' ? generated.lastPicksAt : null,
+      lastPicksDayKey: typeof generated.lastPicksDayKey === 'string' ? generated.lastPicksDayKey : null,
+      recentShownPicks: parseShownPicks(generated.recentShownPicks),
       library: parseLibraryStats(generated.library),
     },
   };
+}
+
+function parseShownPicks(value: unknown): ShownPick[] {
+  if (!Array.isArray(value)) return [];
+  const out: ShownPick[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as Record<string, unknown>;
+    const title = typeof row.title === 'string' ? row.title : '';
+    const movieIdRaw = row.movieId;
+    const movieId = typeof movieIdRaw === 'number' ? movieIdRaw : Number(movieIdRaw);
+    const shownAt = typeof row.shownAt === 'number' ? row.shownAt : Number(row.shownAt);
+    if (!title || !Number.isFinite(movieId) || !Number.isFinite(shownAt)) continue;
+    out.push({ movieId, title, shownAt });
+  }
+  return out;
 }
 
 function parseLibraryStats(raw: unknown): LibraryStats | null {

@@ -10,7 +10,8 @@ import {
   subscribeSelectsCache,
   writeSelectsCache,
 } from './selectsCache';
-import { LAST_PICKS_FRESH_MS, type TastePick } from './types';
+import { nextTicketRolloverMs, preferNewerTrio, ticketDayKey } from './ticketDay';
+import type { TastePick } from './types';
 
 const picks: TastePick[] = [
   { movieId: 1538, title: 'Collateral', year: '2004', poster: 'x', whyMatch: 'You rated Heat a 5. Mann again.', confidence: 0.9 },
@@ -18,36 +19,90 @@ const picks: TastePick[] = [
   { movieId: 8195, title: 'Ronin', year: '1998', poster: 'z', whyMatch: 'Crews.', confidence: 0.7 },
 ];
 
+const frozen: TastePick[] = [
+  { movieId: 1051, title: 'The French Connection', year: '1971', poster: 'f', whyMatch: 'Night-drive.', confidence: 0.9 },
+  { movieId: 2, title: "All the President's Men", year: '1976', poster: 'a', whyMatch: 'Pressure.', confidence: 0.8 },
+  { movieId: 3, title: 'Grand Prix', year: '1966', poster: 'g', whyMatch: 'Horsepower.', confidence: 0.7 },
+];
+
+function localMs(year: number, month: number, day: number, hour: number, minute = 0): number {
+  return new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+}
+
 describe('selects refresh', () => {
-  it('arms once for a cache stamp', () => {
-    expect(selectsRefreshDelay(null, 1000, 1000, LAST_PICKS_FRESH_MS)).toBe(LAST_PICKS_FRESH_MS);
-    expect(selectsRefreshDelay(1000, 1000, 1500, LAST_PICKS_FRESH_MS)).toBeNull();
-    expect(selectsRefreshDelay(1000, 5000, 5000, LAST_PICKS_FRESH_MS)).toBe(LAST_PICKS_FRESH_MS);
-    expect(selectsRefreshDelay(null, undefined, 1000, LAST_PICKS_FRESH_MS)).toBeNull();
+  it('arms once per cache stamp and waits until the next 6:00 AM', () => {
+    const morning = localMs(2026, 12, 21, 7);
+    expect(selectsRefreshDelay(null, morning, morning)).toBe(nextTicketRolloverMs(morning));
+    expect(selectsRefreshDelay(morning, morning, morning + 1500)).toBeNull();
+    expect(selectsRefreshDelay(null, undefined, morning)).toBeNull();
+  });
+
+  it('fires immediately when the cached stamp is a prior ticket day', () => {
+    const yesterday = localMs(2026, 12, 20, 19);
+    const thisMorning = localMs(2026, 12, 21, 7);
+    expect(selectsRefreshDelay(null, yesterday, thisMorning)).toBe(0);
   });
 });
 
-describe('selectsCache', () => {
-  it('returns the same movie ids after memory is cleared', () => {
-    writeSelectsCache('u1', picks, 1);
-    forgetSelectsCacheMemory('u1');
-    const hit = readSelectsCache('u1');
-    expect(hit?.picks.map((p) => p.movieId)).toEqual([1538, 11524, 8195]);
-    expect(selectsCacheFresh(hit, 1 + 1000)).toBe(true);
-  });
-
-  it('expires picks after 6 hours so the next open can regenerate', () => {
-    writeSelectsCache('u-long', picks, 1000);
-    forgetSelectsCacheMemory('u-long');
-    const hit = readSelectsCache('u-long');
-    expect(selectsCacheFresh(hit, 1000 + LAST_PICKS_FRESH_MS - 1)).toBe(true);
-    expect(selectsCacheFresh(hit, 1000 + LAST_PICKS_FRESH_MS)).toBe(false);
+describe('selectsCache ticket day', () => {
+  it('is fresh for the current 6:00 AM ticket day and stale after rollover', () => {
+    const evening = localMs(2026, 12, 21, 19);
+    writeSelectsCache('u-day', picks, evening);
+    forgetSelectsCacheMemory('u-day');
+    const hit = readSelectsCache('u-day');
+    expect(selectsCacheFresh(hit, localMs(2026, 12, 22, 5, 59))).toBe(true);
+    expect(selectsCacheFresh(hit, localMs(2026, 12, 22, 6, 0))).toBe(false);
   });
 
   it('does not treat a stale Firestore snapshot as a cache hit', () => {
-    writeSelectsCache('u-stale', picks, 1000);
-    const miss = hitSelectsCache('u-stale', picks, 1000, 1000 + LAST_PICKS_FRESH_MS + 1);
+    const yesterday = localMs(2026, 12, 20, 19);
+    const thisMorning = localMs(2026, 12, 21, 7);
+    writeSelectsCache('u-stale', picks, yesterday);
+    const miss = hitSelectsCache('u-stale', picks, yesterday, thisMorning);
     expect(miss).toBeNull();
+  });
+
+  it('never overwrites a newer local cache with an older Firestore trio', () => {
+    const localAt = localMs(2026, 12, 20, 19);
+    const frozenAt = localMs(2026, 12, 14, 10);
+    const thisMorning = localMs(2026, 12, 21, 7);
+    writeSelectsCache('u-newer', picks, localAt);
+    const miss = hitSelectsCache('u-newer', frozen, frozenAt, thisMorning);
+    expect(miss).toBeNull();
+    expect(readSelectsCache('u-newer')?.picks.map((row) => row.title)).toEqual([
+      'Collateral',
+      'Thief',
+      'Ronin',
+    ]);
+    expect(preferNewerTrio(readSelectsCache('u-newer'), frozen, frozenAt)[0]?.title).toBe('Collateral');
+  });
+
+  it('keeps a newer local same-day cache when Firestore lastPicksAt is older', () => {
+    const newer = localMs(2026, 12, 21, 10);
+    const older = localMs(2026, 12, 21, 8);
+    writeSelectsCache('u-keep', picks, newer);
+    const hit = hitSelectsCache('u-keep', frozen, older, newer);
+    expect(hit?.picks[0]?.title).toBe('Collateral');
+    expect(readSelectsCache('u-keep')?.picks.map((row) => row.title)).toEqual([
+      'Collateral',
+      'Thief',
+      'Ronin',
+    ]);
+  });
+
+  it('adopts a newer same-ticket-day Firestore trio after a swap on another device', () => {
+    const morning = localMs(2026, 12, 21, 8);
+    const swappedAt = localMs(2026, 12, 21, 9);
+    writeSelectsCache('u-sync', picks, morning);
+    const swapped: TastePick[] = [
+      picks[0],
+      { movieId: 4, title: 'Manhunter', year: '1986', poster: 'm', whyMatch: 'Next.', confidence: 0.9 },
+      picks[2],
+    ];
+    const hit = hitSelectsCache('u-sync', swapped, swappedAt, swappedAt, ticketDayKey(swappedAt));
+    expect(hit?.picks[1]?.title).toBe('Manhunter');
+    forgetSelectsCacheMemory('u-sync');
+    expect(readSelectsCache('u-sync')?.picks[1]?.title).toBe('Manhunter');
   });
 
   it('misses when snapshot lastPicksAt is null instead of restamping stale picks', () => {
@@ -56,18 +111,6 @@ describe('selectsCache', () => {
     expect(miss).toBeNull();
     forgetSelectsCacheMemory('u2');
     expect(readSelectsCache('u2')).toBeNull();
-  });
-
-  it('updates local cache when snapshot has newer picks', () => {
-    writeSelectsCache('u3', picks, 100);
-    const newerPicks: TastePick[] = [
-      { movieId: 999, title: 'Heat', year: '1995', poster: 'h', whyMatch: 'Updated', confidence: 1 },
-    ];
-    const hit = hitSelectsCache('u3', newerPicks, 200, 250);
-    expect(hit?.picks[0].title).toBe('Heat');
-    expect(hit?.at).toBe(200);
-    forgetSelectsCacheMemory('u3');
-    expect(readSelectsCache('u3')?.picks[0].title).toBe('Heat');
   });
 
   it('heals a trio that an older build cached with the same film three times', () => {

@@ -43,6 +43,13 @@ export type TastePick = {
   confidence: number;
 };
 
+/** A film that appeared on a daily ticket, used for the 7-day repeat cooldown. */
+export type ShownPick = {
+  movieId: number;
+  title: string;
+  shownAt: number;
+};
+
 export type TasteSnapshot = {
   identity: TasteIdentity;
   pointers: {
@@ -59,6 +66,8 @@ export type TasteSnapshot = {
     insightCards: string[];
     lastPicks: TastePick[];
     lastPicksAt: number | null;
+    lastPicksDayKey: string | null;
+    recentShownPicks: ShownPick[];
     library?: LibraryStats | null;
   };
 };
@@ -152,7 +161,11 @@ export type TasteEvent =
   | { type: 'identity'; personaLine: string; insightCards?: string[] }
   | { type: 'last_picks'; picks: TastePick[] };
 
-export const LAST_PICKS_FRESH_MS = 6 * 60 * 60 * 1000;
+/** Local hour when a ticket day rolls over (6:00 AM local → 5:59:59 AM next morning). */
+export const TICKET_DAY_ROLLOVER_HOUR = 6;
+/** Keep a shown film out of new daily-ticket generations for a week. */
+export const SHOWN_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+export const RECENT_SHOWN_LIMIT = 60;
 export const SNAPSHOT_FRESH_MS = 24 * 60 * 60 * 1000;
 export const GENERATE_DEBOUNCE_MS = 2500;
 export const HISTORY_LIMIT = 50;

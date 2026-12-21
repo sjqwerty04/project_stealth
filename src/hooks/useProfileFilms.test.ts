@@ -12,9 +12,9 @@ describe('profileFilms', () => {
         dislikedFilms: [{ id: 1, title: 'Transformers', posterPath: '/tf.jpg' }],
       }),
     ).toEqual([
-      { title: 'The Dark Knight', poster: 'https://image.tmdb.org/t/p/w500/qJ2tW6.jpg', movieId: 155, mediaType: 'movie' },
-      { title: 'The Prestige', poster: 'https://cdn/prestige.jpg', movieId: 1124, mediaType: 'movie' },
-      { title: 'Transformers', poster: 'https://image.tmdb.org/t/p/w500/tf.jpg', movieId: 1, mediaType: 'movie' },
+      { title: 'The Dark Knight', poster: 'https://image.tmdb.org/t/p/w500/qJ2tW6.jpg', movieId: 155, mediaType: 'movie', kept: true },
+      { title: 'The Prestige', poster: 'https://cdn/prestige.jpg', movieId: 1124, mediaType: 'movie', kept: true },
+      { title: 'Transformers', poster: 'https://image.tmdb.org/t/p/w500/tf.jpg', movieId: 1, mediaType: 'movie', kept: false },
     ]);
   });
 

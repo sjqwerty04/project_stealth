@@ -54,11 +54,13 @@ export function buildSelectExclusions(args: {
   lastPicks?: readonly SelectFilmRef[];
   ledgerWatched?: readonly SelectFilmRef[];
   sessionRated?: readonly SelectFilmRef[];
+  recentShown?: readonly SelectFilmRef[];
 }): SelectExclusion[] {
   return mergeSelectExclusions([
     ...(args.lastPicks ?? []),
     ...(args.ledgerWatched ?? []),
     ...(args.sessionRated ?? []),
+    ...(args.recentShown ?? []),
   ]);
 }
 

@@ -7,11 +7,17 @@ export type {
   LibraryStats,
   RatedFilm,
   RecommendContext,
+  ShownPick,
   TasteEvent,
   TastePick,
   TasteSnapshot,
 } from './types';
-export { AXIS_PREFERENCE, LAST_PICKS_FRESH_MS, SNAPSHOT_FRESH_MS } from './types';
+export {
+  AXIS_PREFERENCE,
+  SHOWN_COOLDOWN_MS,
+  SNAPSHOT_FRESH_MS,
+  TICKET_DAY_ROLLOVER_HOUR,
+} from './types';
 export {
   emptySnapshot,
   ratingToHistoryScore,
@@ -31,7 +37,17 @@ export { applyTasteEvent, shouldRebuildDiary } from './applyEvent';
 export { getTaste, parseSnapshot, tasteDoc } from './getTaste';
 export { generateSnapshot, loadDiary, libraryStats, ratedFromLibrary } from './generateSnapshot';
 export { generatedDiaryFields, parseSelectPicks } from './parseSelectPicks';
+export { generatedLastPicksFields, tasteWritePlan } from './persistTaste';
 export { recordTasteEvent } from './recordTasteEvent';
+export {
+  mergeRecentShown,
+  nextTicketRolloverMs,
+  preferNewerTrio,
+  sanitizeTastePick,
+  shownWithinCooldown,
+  stripUndefined,
+  ticketDayKey,
+} from './ticketDay';
 export { useTaste } from './useTaste';
 export {
   firstSentence,
