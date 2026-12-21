@@ -33,7 +33,7 @@ export type SelectFilm = {
   related?: RelatedPoster[];
 };
 
-export type FilmArt = { logo: string | null; still: string | null };
+export type FilmArt = { logo: string | null; still: string | null; trailer?: string | null };
 
 const WATCHED_LABELS: Partial<Record<Verdict, string>> = {
   okay: 'Meh',

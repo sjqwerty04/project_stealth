@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronUp, Orbit, X, Check, Plus, Volume2, VolumeX, Sparkles } from 'lucide-react';
 import YouTubeCover from '../components/YouTubeCover';
+import { youtubePlayerCommand } from '../lib/youtubeFrame';
 import FilmLogo from '../components/FilmLogo';
 import SelectsChaseLoader from '../components/ui/SelectsChaseLoader';
 import { useMovieDetails } from '../hooks/useMovieDetails';
@@ -160,11 +161,7 @@ export default function MovieDetailScreen() {
   const toggleMute = () => {
     const iframe = iframeRef.current;
     if (iframe?.contentWindow) {
-      const command = isMuted ? 'unMute' : 'mute';
-      iframe.contentWindow.postMessage(
-        JSON.stringify({ event: 'command', func: command }),
-        '*'
-      );
+      iframe.contentWindow.postMessage(youtubePlayerCommand(isMuted ? 'unMute' : 'mute'), '*');
     }
     setIsMuted(!isMuted);
   };
@@ -315,6 +312,7 @@ export default function MovieDetailScreen() {
   }
 
   const backdropUrl = buildImageUrl(details.backdropPath, 'original');
+  const previewVideo = details.trailer ?? details.heroVideo;
 
   const metaBits = [
     details.year,
@@ -327,30 +325,21 @@ export default function MovieDetailScreen() {
     <div className="min-h-screen bg-base text-fg">
 
       <div className="relative flex h-[48vh] min-h-[340px] items-end overflow-hidden">
-        {details.heroVideo ? (
+        {previewVideo ? (
           <div className="hero-video-wrap absolute inset-0" style={{ background: '#000' }}>
             <YouTubeCover
               ref={iframeRef}
-              videoId={details.heroVideo.key}
-              title="Clip"
+              videoId={previewVideo.key}
+              title="Trailer"
               poster={backdropUrl}
               holdMs={details.logoPath ? 1100 : 400}
               lockMuted={isMuted}
             />
-            {/* Tap overlay — intercepts all taps so YouTube UI never fires.
-                On tap: go fullscreen + unmute so audio plays. */}
             <div
               className="absolute inset-0 z-10 cursor-pointer"
               onClick={() => {
-                const wrap = document.querySelector('.hero-video-wrap') as HTMLElement;
-                wrap?.requestFullscreen?.().catch(() => {});
-                setTimeout(() => {
-                  iframeRef.current?.contentWindow?.postMessage(
-                    JSON.stringify({ event: 'command', func: 'unMute', args: [] }),
-                    '*'
-                  );
-                  setIsMuted(false);
-                }, 200);
+                iframeRef.current?.contentWindow?.postMessage(youtubePlayerCommand('unMute'), '*');
+                setIsMuted(false);
               }}
             />
           </div>
@@ -385,7 +374,7 @@ export default function MovieDetailScreen() {
         )}
 
         {/* Mute toggle — sits above the tap overlay */}
-        {details.heroVideo && (
+        {previewVideo && (
           <button
             onClick={toggleMute}
             className="absolute bottom-4 right-4 z-20 min-h-11 min-w-11 bg-base/50 p-2.5 text-fg"

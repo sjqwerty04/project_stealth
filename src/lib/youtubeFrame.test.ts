@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverReady, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from './youtubeFrame';
+import { coverReady, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl, youtubePlayerCommand } from './youtubeFrame';
 
 describe('youtube frame', () => {
   it('uses the HTTPS frame only in the native app', () => {
@@ -9,8 +9,14 @@ describe('youtube frame', () => {
 
   it('keeps the poster up when the video is unavailable', () => {
     expect(trailerReveal({ source: 'selects-yt', type: 'error', state: 150 })).toBe('hide');
+    expect(trailerReveal({ source: 'selects-yt', type: 'ready' })).toBe('show');
     expect(trailerReveal({ source: 'selects-yt', type: 'state', state: 1 })).toBe('show');
     expect(trailerReveal({ type: 'error' })).toBe('ignore');
+  });
+
+  it('asks the frame to play when the viewer unmutes', () => {
+    expect(youtubePlayerCommand('unMute')).toEqual({ func: 'unMute', type: 'play' });
+    expect(youtubePlayerCommand('play')).toEqual({ func: 'playVideo', type: 'play' });
   });
 
   it('fades the still after the hold once playback has already started', () => {

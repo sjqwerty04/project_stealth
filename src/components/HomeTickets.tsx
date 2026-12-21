@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import FilmLogo from './FilmLogo';
+import YouTubeCover from './YouTubeCover';
 import { Mark } from './ui';
 import SelectsChaseLoader from './ui/SelectsChaseLoader';
 import VerdictPicker from './VerdictPicker';
@@ -22,6 +23,7 @@ function TearTicket({
   film,
   still,
   logo,
+  trailer,
   index,
   time,
   torn,
@@ -31,6 +33,7 @@ function TearTicket({
   film: SelectFilm;
   still: string;
   logo?: string;
+  trailer?: string | null;
   index: number;
   time: string;
   torn: boolean;
@@ -66,7 +69,11 @@ function TearTicket({
           if (event.key === 'Enter') onOpen();
         }}
       >
-        {still ? <img src={still} alt="" className="ticket-bg" /> : null}
+        {trailer ? (
+          <YouTubeCover videoId={trailer} poster={still} holdMs={400} lockMuted testId="ticket-trailer" />
+        ) : still ? (
+          <img src={still} alt="" className="ticket-bg" />
+        ) : null}
         <div className="ticket-shade" />
         <div className="ticket-top">
           <span className={`font-spec text-[10px] uppercase tracking-widest ${index === 2 ? 'text-select' : 'text-fg/80'}`}>
@@ -162,6 +169,7 @@ export default function HomeTickets({
         {bill.map((film, index) => {
           const still = film.backdrop || art[film.id]?.still || film.poster;
           const logo = art[film.id]?.logo || film.logo;
+          const trailer = art[film.id]?.trailer;
           const replacement = replacements[film.slotId];
           const loading = selectSlotLoaderVisible(replacement?.phase, replacement?.movieId, film.id);
           return (
@@ -171,6 +179,7 @@ export default function HomeTickets({
                   film={film}
                   still={still}
                   logo={logo}
+                  trailer={trailer}
                   index={index}
                   time={time}
                   torn={torn[film.slotId] === true}

@@ -40,9 +40,23 @@ function tmdbImage(path: string | null | undefined, size: 'w500' | 'w780' | 'ori
   return `https://image.tmdb.org/t/p/${size}${path}`;
 }
 
+async function loadTrailerKey(film: SelectFilm): Promise<string | null> {
+  if (!film.id) return null;
+  try {
+    const mediaType = film.mediaType === 'tv' ? 'tv' : 'movie';
+    const res = await fetch(tmdbUrl(`/${mediaType}/${film.id}/videos`));
+    if (!res.ok) return null;
+    const data = await res.json();
+    return pickTrailer(data.results || [])?.key ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadFilmArt(film: SelectFilm): Promise<FilmArt> {
   const fallbackStill = tmdbImage(film.backdrop) || film.poster;
   const fallbackLogo = film.logo ?? null;
+  const trailer = await loadTrailerKey(film);
   try {
     const api = await fetch(
       apiUrl(`/api/movie-images?id=${film.id}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`),
@@ -53,13 +67,14 @@ async function loadFilmArt(film: SelectFilm): Promise<FilmArt> {
         return {
           logo: data.logo || fallbackLogo,
           still: data.still || fallbackStill,
+          trailer,
         };
       }
     }
   } catch {
     /* local vite has no /api */
   }
-  if (!TMDB_API_KEY || !film.id) return { logo: fallbackLogo, still: fallbackStill };
+  if (!TMDB_API_KEY || !film.id) return { logo: fallbackLogo, still: fallbackStill, trailer };
   try {
     const mediaType = film.mediaType === 'tv' ? 'tv' : 'movie';
     const res = await fetch(tmdbUrl(`/${mediaType}/${film.id}/images`, { include_image_language: 'en,null' }));
@@ -76,9 +91,10 @@ async function loadFilmArt(film: SelectFilm): Promise<FilmArt> {
     return {
       logo: preferred?.file_path ? tmdbImage(preferred.file_path, 'original') : fallbackLogo,
       still: stillPath ? tmdbImage(stillPath, 'w780') : fallbackStill,
+      trailer,
     };
   } catch {
-    return { logo: fallbackLogo, still: fallbackStill };
+    return { logo: fallbackLogo, still: fallbackStill, trailer };
   }
 }
 
