@@ -113,7 +113,6 @@ export default function ImportDropZone({ onDone, onStart, onError, onResult, com
           multiple
           className="hidden"
           data-testid={`${testId}-folder`}
-          // @ts-expect-error webkitdirectory is a non-standard attribute React does not type.
           webkitdirectory=""
           onChange={(e) => {
             void handleFiles(e.target.files);
