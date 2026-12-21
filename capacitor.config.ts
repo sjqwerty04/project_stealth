@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   ios: {
     contentInset: 'never',
+    backgroundColor: '#0A0A0B',
   },
   plugins: {
     SplashScreen: {
