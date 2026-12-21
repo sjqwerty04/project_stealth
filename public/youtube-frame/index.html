@@ -52,9 +52,27 @@
             },
             onStateChange: function (event) {
               post({ type: 'state', state: event.data });
+              if (playing && (event.data === -1 || event.data === 5)) player.playVideo();
             },
           },
         });
+      }
+
+      let playing = true;
+
+      function run(command) {
+        if (!player || !command) return;
+        if (command === 'mute') player.mute();
+        if (command === 'unMute') player.unMute();
+        if (command === 'playVideo' || command === 'play') {
+          playing = true;
+          player.playVideo();
+        }
+        if (command === 'pauseVideo' || command === 'pause') {
+          playing = false;
+          player.pauseVideo();
+        }
+        if (command === 'seekTo') player.seekTo(0, true);
       }
 
       window.addEventListener('message', function (event) {
@@ -64,12 +82,8 @@
           try { data = JSON.parse(data); } catch (err) { return; }
         }
         if (!data || typeof data !== 'object') return;
-        const command = data.func || data.type;
-        if (command === 'mute') player.mute();
-        if (command === 'unMute') player.unMute();
-        if (command === 'playVideo' || command === 'play') player.playVideo();
-        if (command === 'pauseVideo' || command === 'pause') player.pauseVideo();
-        if (command === 'seekTo') player.seekTo(0, true);
+        run(data.func);
+        if (data.type && data.type !== data.func) run(data.type);
       });
 
       if (!videoId) post({ type: 'error', code: 0 });
