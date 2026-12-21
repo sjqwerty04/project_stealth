@@ -6,6 +6,8 @@ PODS:
     - Capacitor
   - CapacitorHaptics (9.0.0):
     - Capacitor
+  - CapacitorKeyboard (9.0.0):
+    - Capacitor
   - CapacitorSplashScreen (9.0.2):
     - Capacitor
   - CapacitorStatusBar (9.0.2):
@@ -16,6 +18,7 @@ DEPENDENCIES:
   - "CapacitorApp (from `../../node_modules/@capacitor/app`)"
   - "CapacitorBrowser (from `../../node_modules/@capacitor/browser`)"
   - "CapacitorHaptics (from `../../node_modules/@capacitor/haptics`)"
+  - "CapacitorKeyboard (from `../../node_modules/@capacitor/keyboard`)"
   - "CapacitorSplashScreen (from `../../node_modules/@capacitor/splash-screen`)"
   - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
 
@@ -28,6 +31,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/browser"
   CapacitorHaptics:
     :path: "../../node_modules/@capacitor/haptics"
+  CapacitorKeyboard:
+    :path: "../../node_modules/@capacitor/keyboard"
   CapacitorSplashScreen:
     :path: "../../node_modules/@capacitor/splash-screen"
   CapacitorStatusBar:
@@ -38,9 +43,10 @@ SPEC CHECKSUMS:
   CapacitorApp: 7a7b06d9bb54e629b82bc00257dc4ff129c6763e
   CapacitorBrowser: 1349ea902f98fc1ed9caef8da1504d33f2474eb0
   CapacitorHaptics: 180b7d3726681c916015a89d56ea460f03d4d6d5
+  CapacitorKeyboard: e83f70475eba1ad40d04ea1bc91789a844058d76
   CapacitorSplashScreen: 06c674d3b438fae76790ad6fcf10b3bb673fbde3
   CapacitorStatusBar: d5438de431bd3b98883d4a465f28c44b801c83f4
 
-PODFILE CHECKSUM: 2895a81592a5fca5f8a9405735970658291019af
+PODFILE CHECKSUM: 59128434fc7aee4ac25bc4ff994c36925c9776a1
 
 COCOAPODS: 1.17.0

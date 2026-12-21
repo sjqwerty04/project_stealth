@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
+import { Keyboard } from '@capacitor/keyboard';
 
 function isExternalPage(href: string): boolean {
   return href.startsWith('http://') || href.startsWith('https://');
@@ -13,6 +14,7 @@ export default function NativeShell() {
 
   useEffect(() => {
     if (!native) return;
+    void Keyboard.setAccessoryBarVisible({ isVisible: false });
     const onOffline = () => setOffline(true);
     const onOnline = () => setOffline(false);
     window.addEventListener('offline', onOffline);
