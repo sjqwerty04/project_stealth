@@ -335,6 +335,7 @@ export default function MovieDetailScreen() {
               title="Clip"
               poster={backdropUrl}
               holdMs={details.logoPath ? 1100 : 400}
+              lockMuted={isMuted}
             />
             {/* Tap overlay — intercepts all taps so YouTube UI never fires.
                 On tap: go fullscreen + unmute so audio plays. */}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { deleteAccount } from '../lib/deleteAccount';
 import { ChevronRight, Film, Star } from 'lucide-react';
 import SelectsChaseLoader from '../components/ui/SelectsChaseLoader';
 import TasteMarks, { knownTasteFilms } from '../components/TasteMarks';
@@ -34,7 +35,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export default function ProfileScreen() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { profile, updateProfile } = useUserProfile();
   const insights = useUserInsights();
   const { snapshot, loading: tasteLoading } = useTaste();
@@ -328,6 +329,22 @@ export default function ProfileScreen() {
             className="min-h-11 text-fg-2 text-sm"
           >
             {voice.retakeLine}
+          </button>
+          <button
+            type="button"
+            className="mt-2 block min-h-11 w-full text-sm text-fg-3"
+            data-testid="delete-account"
+            onClick={() => {
+              if (!user) return;
+              const ok = window.confirm('Delete your Selects account? This cannot be undone.');
+              if (!ok) return;
+              void deleteAccount(user)
+                .then(() => signOut())
+                .then(() => navigate('/login', { replace: true }))
+                .catch((err) => console.error('Failed to delete account:', err));
+            }}
+          >
+            Delete account
           </button>
         </div>
       </div>
