@@ -24,8 +24,7 @@ import { logActivity } from '../lib/activityLogger';
 import { setVerdict as setLedgerVerdict, type Verdict } from '../lib/library';
 import { recordTasteEvent, useTaste } from '../lib/taste';
 import { fallbackById } from '../lib/fallbackCatalog';
-
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
+import { tmdbUrl } from '../lib/tmdbClient';
 const orbitRequests = createOrbitRequestCoordinator(getNextMovie, undefined, getNextMovieBatch);
 
 export default function OrbitScreen() {
@@ -115,7 +114,7 @@ export default function OrbitScreen() {
       try {
         // Fetch movie details from TMDB
         const response = await fetch(
-          `https://api.themoviedb.org/3/movie/${movieId}?api_key=${TMDB_API_KEY}&append_to_response=credits`,
+          tmdbUrl(`/movie/${movieId}`, { append_to_response: 'credits' }),
           { signal: controller.signal }
         );
 

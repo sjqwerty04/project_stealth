@@ -10,6 +10,8 @@ import { eventDayKey, localDayKey, stripFill } from '../lib/stripDays';
 import HomeTickets from './HomeTickets';
 import { CraftGraphView } from './CraftWheel';
 import type { FilmArt, SelectFilm } from './SelectsCarousel';
+import { apiUrl } from '../lib/apiBase';
+import { tmdbUrl } from '../lib/tmdbClient';
 import { carouselArtIdsStillNeeded, relatedFromWhy, relatedPosterPool } from './selectsCarouselLogic';
 import { dayBillStep, dayStageKey, isSelectsDismissTarget, nightOrder, parseAppDateParam, showSelectsSkeleton } from './homeStripLogic';
 import { Mark } from './ui';
@@ -28,8 +30,6 @@ export type { SelectFilm };
 const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const TMDB_API_KEY =
   !TMDB_KEY || TMDB_KEY.includes('your_tmdb') ? '' : TMDB_KEY;
-const TMDB_BASE = 'https://api.themoviedb.org/3';
-
 function dayKey(d: Date) {
   return format(d, 'yyyy-MM-dd');
 }
@@ -45,7 +45,7 @@ async function loadFilmArt(film: SelectFilm): Promise<FilmArt> {
   const fallbackLogo = film.logo ?? null;
   try {
     const api = await fetch(
-      `/api/movie-images?id=${film.id}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`,
+      apiUrl(`/api/movie-images?id=${film.id}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`),
     );
     if (api.ok) {
       const data = await api.json();
@@ -62,10 +62,7 @@ async function loadFilmArt(film: SelectFilm): Promise<FilmArt> {
   if (!TMDB_API_KEY || !film.id) return { logo: fallbackLogo, still: fallbackStill };
   try {
     const mediaType = film.mediaType === 'tv' ? 'tv' : 'movie';
-    const url = new URL(`${TMDB_BASE}/${mediaType}/${film.id}/images`);
-    url.searchParams.set('api_key', TMDB_API_KEY);
-    url.searchParams.set('include_image_language', 'en,null');
-    const res = await fetch(url.toString());
+    const res = await fetch(tmdbUrl(`/${mediaType}/${film.id}/images`, { include_image_language: 'en,null' }));
     if (!res.ok) throw new Error('images');
     const data = await res.json();
     const logos: { file_path?: string; iso_639_1?: string | null }[] = data?.logos ?? [];
@@ -161,7 +158,7 @@ function useDayClip(film: CalendarEvent | null) {
     const load = async () => {
       try {
         const api = await fetch(
-          `/api/movie-clip?id=${film.movieId}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`,
+          apiUrl(`/api/movie-clip?id=${film.movieId}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`),
         );
         if (api.ok) {
           const data = await api.json();
@@ -180,7 +177,7 @@ function useDayClip(film: CalendarEvent | null) {
       if (!TMDB_API_KEY || !film.movieId) {
         try {
           const images = await fetch(
-            `/api/movie-images?id=${film.movieId}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`,
+            apiUrl(`/api/movie-images?id=${film.movieId}&type=${film.mediaType === 'tv' ? 'tv' : 'movie'}`),
           );
           if (images.ok) {
             const data = await images.json();
@@ -202,14 +199,9 @@ function useDayClip(film: CalendarEvent | null) {
       }
       try {
         const mediaType = film.mediaType === 'tv' ? 'tv' : 'movie';
-        const videosUrl = new URL(`${TMDB_BASE}/${mediaType}/${film.movieId}/videos`);
-        videosUrl.searchParams.set('api_key', TMDB_API_KEY);
-        const imagesUrl = new URL(`${TMDB_BASE}/${mediaType}/${film.movieId}/images`);
-        imagesUrl.searchParams.set('api_key', TMDB_API_KEY);
-        imagesUrl.searchParams.set('include_image_language', 'en,null');
         const [videosRes, imagesRes] = await Promise.all([
-          fetch(videosUrl.toString()),
-          fetch(imagesUrl.toString()),
+          fetch(tmdbUrl(`/${mediaType}/${film.movieId}/videos`)),
+          fetch(tmdbUrl(`/${mediaType}/${film.movieId}/images`, { include_image_language: 'en,null' })),
         ]);
         const videosData = videosRes.ok ? await videosRes.json() : { results: [] };
         const imagesData = imagesRes.ok ? await imagesRes.json() : {};

@@ -6,6 +6,7 @@ import { getCandidates, tmdbResultToFilm } from '../lib/onboarding/candidates';
 import { FALLBACK_FILMS, posterUrl } from '../lib/fallbackCatalog';
 import { fallbackSearchResults, searchFilms } from '../lib/filmSearch';
 import Skeleton from './ui/Skeleton';
+import { tmdbUrl } from '../lib/tmdbClient';
 
 type Wall = 'positive' | 'negative';
 
@@ -16,7 +17,6 @@ type Props = {
   searchPlaceholder: string;
 };
 
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 const WALL_SIZE = 6;
 const BLUR_MS = 450;
 const MIN_VOTES = 3000;
@@ -26,10 +26,6 @@ const SEED_LABEL: Record<Wall, string> = {
   negative: 'HIGH RECOGNITION · REGIONALLY WEIGHTED',
 };
 const RESORTED_LABEL = 'RE-SORTED AROUND YOUR PICK';
-
-function tmdbKey(): string {
-  return (import.meta.env.VITE_TMDB_API_KEY as string | undefined) ?? '';
-}
 
 function fallbackFilms(): FilmPick[] {
   return FALLBACK_FILMS.map((f) => ({ id: f.id, title: f.title, year: f.year, posterPath: f.posterPath }));
@@ -81,12 +77,10 @@ function dedupe(films: FilmPick[]): FilmPick[] {
 }
 
 async function loadSeed(wall: Wall): Promise<FilmPick[]> {
-  const key = tmdbKey();
-  if (!key) return fallbackFilms();
   try {
     if (wall === 'positive') {
       const pages = await Promise.all(
-        [1, 2].map((p) => fetchResults(`${TMDB_BASE}/trending/movie/week?api_key=${key}&language=en-US&page=${p}`)),
+        [1, 2].map((p) => fetchResults(tmdbUrl('/trending/movie/week', { language: 'en-US', page: String(p) }))),
       );
       const films = dedupe(pages.flat().map(toPick)).filter((f) => f.posterPath);
       if (!films.length) return fallbackFilms();
@@ -96,7 +90,7 @@ async function loadSeed(wall: Wall): Promise<FilmPick[]> {
     const region = regionFromLocale();
     const pages = await Promise.all(
       [1, 2].map((p) =>
-        fetchResults(`${TMDB_BASE}/movie/popular?api_key=${key}&language=en-US&region=${region}&page=${p}`),
+        fetchResults(tmdbUrl('/movie/popular', { language: 'en-US', region, page: String(p) })),
       ),
     );
     const raw = pages.flat();

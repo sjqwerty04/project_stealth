@@ -1,3 +1,4 @@
+import { apiUrl } from '../lib/apiBase';
 import { useState, useEffect } from 'react';
 
 export type MovieSnippet = { text: string; score: number; url: string };
@@ -25,7 +26,7 @@ export function useMovieInsights(
     setInsights(EMPTY);
 
     const params = new URLSearchParams({ title, year: year || '', genres: genres.join(', ') });
-    fetch(`/api/reddit-context?${params.toString()}`)
+    fetch(apiUrl(`/api/reddit-context?${params.toString()}`))
       .then((r) => (r.ok ? r.json() : EMPTY))
       .then((data) => {
         if (cancelled) return;

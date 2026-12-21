@@ -23,14 +23,15 @@ const source: OrbitMovie = {
 };
 
 function tmdbResponse(url: string) {
-  const parsed = new URL(url);
-  if (parsed.pathname.includes('/search/movie')) {
+  const parsed = new URL(url, 'https://selects.test');
+  const path = parsed.searchParams.get('tmdb') || parsed.pathname;
+  if (path.includes('/search/movie')) {
     const title = parsed.searchParams.get('query') || '';
     const id = title === 'Heat' ? 949 : 11524;
     const name = title === 'Heat' ? 'Heat' : 'Thief';
     return { id, title: name };
   }
-  const id = Number(parsed.pathname.match(/movie\/(\d+)/)?.[1]);
+  const id = Number(path.match(/movie\/(\d+)/)?.[1]);
   const title = id === 949 ? 'Heat' : 'Thief';
   return { id, title };
 }
@@ -39,7 +40,9 @@ beforeEach(() => {
   llm.mockReset();
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const film = tmdbResponse(String(url));
-    if (String(url).includes('/search/movie')) {
+    const parsed = new URL(String(url), 'https://selects.test');
+    const path = parsed.searchParams.get('tmdb') || parsed.pathname;
+    if (path.includes('/search/movie')) {
       return { ok: true, json: async () => ({ results: [{ id: film.id, title: film.title }] }) };
     }
     return {

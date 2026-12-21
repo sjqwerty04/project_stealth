@@ -1,6 +1,5 @@
+import { tmdbUrl } from '../tmdbClient';
 import { LINEAGE_POOL_MAX, type FilmNeighbor } from './types';
-
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 const LINEAGE_JOBS = new Set(['Director', 'Director of Photography', 'Writer']);
 
 type CreditFilm = {
@@ -45,14 +44,11 @@ export function lineageFromCredits(
 }
 
 export async function loadLineageNeighbors(movieId: number, personIds: number[]): Promise<FilmNeighbor[]> {
-  const key = import.meta.env.VITE_TMDB_API_KEY || '';
   const ids = [...new Set(personIds.filter((id) => Number.isFinite(id) && id > 0))].slice(0, 4);
-  if (!key || !ids.length) return [];
+  if (!ids.length) return [];
   const people = await Promise.all(
     ids.map(async (personId) => {
-      const res = await fetch(
-        `${TMDB_BASE}/person/${personId}?api_key=${key}&append_to_response=movie_credits`,
-      );
+      const res = await fetch(tmdbUrl(`/person/${personId}`, { append_to_response: 'movie_credits' }));
       if (!res.ok) return { films: [] as CreditFilm[] };
       const data = await res.json();
       const crew = (data.movie_credits?.crew || []) as CreditFilm[];

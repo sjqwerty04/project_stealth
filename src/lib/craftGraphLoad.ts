@@ -14,8 +14,7 @@ export type CraftSeed = {
   mediaType?: 'movie' | 'tv';
 };
 
-const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
+import { tmdbUrl } from './tmdbClient';
 
 function posterSrc(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -48,9 +47,8 @@ function creditFromPayload(id: number, title: string, poster: string | null, dat
 }
 
 async function creditsFor(seed: CraftSeed, kept: boolean): Promise<CraftCredit | null> {
-  if (!TMDB_KEY) return null;
   const path = seed.mediaType === 'tv' ? 'tv' : 'movie';
-  const res = await fetch(`${TMDB_BASE}/${path}/${seed.id}?api_key=${TMDB_KEY}&append_to_response=credits`);
+  const res = await fetch(tmdbUrl(`/${path}/${seed.id}`, { append_to_response: 'credits' }));
   if (!res.ok) return null;
   const data = await res.json() as Record<string, unknown>;
   return creditFromPayload(seed.id, seed.title, seed.poster, data, kept);
@@ -63,8 +61,7 @@ const CRAFT_JOB: Record<string, string> = {
 };
 
 async function relatedFilms(personId: number, exclude: Set<number>, craft: string): Promise<CraftFilmNode[]> {
-  if (!TMDB_KEY) return [];
-  const res = await fetch(`${TMDB_BASE}/person/${personId}/movie_credits?api_key=${TMDB_KEY}`);
+  const res = await fetch(tmdbUrl(`/person/${personId}/movie_credits`));
   if (!res.ok) return [];
   const data = await res.json() as { cast?: Record<string, unknown>[]; crew?: Record<string, unknown>[] };
   const rows = craft === 'cast'

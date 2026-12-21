@@ -2,7 +2,6 @@ import { useState, useCallback, useRef } from 'react';
 import { callLlm } from '../lib/llm';
 import { useAuth } from './useAuth';
 import { getTaste } from '../lib/taste';
-import { loadSkill } from '../lib/skills';
 import {
   classifySearchQuery,
   fallbackSearchResults,
@@ -92,7 +91,7 @@ Generate a catchy list title and 6-8 movie recommendations tailored to this user
 </output_format>`;
 
       const aiResponse = await withTimeout(
-        callLlm(vibePrompt, 'You are a film curator creating personalized movie lists.'),
+        callLlm(vibePrompt, { promptId: 'curator' }),
         AI_SEARCH_TIMEOUT_MS,
       );
 
@@ -175,9 +174,7 @@ Generate a catchy list title and 6-8 movie recommendations tailored to this user
           ? `\n<user_taste>\n${snapshot.generated.compactForChat}\n</user_taste>`
           : '';
         const watchedBlock = watchedExclusionPrompt(excludedRef.current);
-        const aiPrompt = `${loadSkill('search-intent')}
-
-<task>
+        const aiPrompt = `<task>
 The user is searching for movies with this query: "${trimmedQuery}"
 Interpret their intent and recommend 8-10 highly relevant movies.
 </task>
@@ -191,7 +188,7 @@ ${watchedBlock ? `\n<already_watched>\n${watchedBlock}</already_watched>\n` : ''
 </output_format>`;
 
         const aiResponse = await withTimeout(
-          callLlm(aiPrompt, loadSkill('search-intent') || 'You are a film expert helping users discover movies.'),
+          callLlm(aiPrompt, { skill: 'search-intent' }),
           AI_SEARCH_TIMEOUT_MS,
           signal,
         );

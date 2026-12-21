@@ -1,6 +1,8 @@
+import { apiUrl } from '../lib/apiBase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { tmdbUrl } from '../lib/tmdbClient';
 import { useAuth } from './useAuth';
 import { setVerdict as setLedgerVerdict, useLibrary, type Verdict } from '../lib/library';
 import {
@@ -72,9 +74,6 @@ type ApiSelectPick = {
   id?: string;
 };
 
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
-
 const inflight = new Map<string, Promise<RecommendationResult[]>>();
 
 function formatRuntime(minutes?: number | null): string {
@@ -136,7 +135,7 @@ async function hydrateFromApi(title: string, year?: string, id?: string): Promis
   if (title) params.set('title', title);
   if (year) params.set('year', String(year));
   try {
-    const res = await fetch(`/api/movie-lookup?${params.toString()}`);
+    const res = await fetch(apiUrl(`/api/movie-lookup?${params.toString()}`));
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.id) return null;
@@ -159,18 +158,12 @@ async function hydrateFromApi(title: string, year?: string, id?: string): Promis
 async function hydrateTitle(title: string, year?: string, id?: string): Promise<RecommendationResult | null> {
   const fromApi = await hydrateFromApi(title, year, id);
   if (fromApi) return fromApi;
-  if (!TMDB_API_KEY) return null;
-  const url = new URL(`${TMDB_BASE}/search/movie`);
-  url.searchParams.set('api_key', TMDB_API_KEY);
-  url.searchParams.set('query', title);
-  if (year) url.searchParams.set('year', year);
-  const res = await fetch(url.toString());
+  const res = await fetch(tmdbUrl('/search/movie', { query: title, ...(year ? { year } : {}) }));
   if (!res.ok) return null;
   const data = await res.json();
   const hit = data.results?.[0];
   if (!hit) return null;
-  const detailsUrl = `${TMDB_BASE}/movie/${hit.id}?api_key=${TMDB_API_KEY}`;
-  const detailsRes = await fetch(detailsUrl);
+  const detailsRes = await fetch(tmdbUrl(`/movie/${hit.id}`));
   const details = detailsRes.ok ? await detailsRes.json() : hit;
   return {
     movieId: details.id,
@@ -407,7 +400,7 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
       try {
         const excluded = exclusionList(true, true);
         const requestPicks = async (nextExcluded: SelectExclusion[], count: 1 | 3) => {
-          const res = await fetch('/api/your-selects', {
+          const res = await fetch(apiUrl('/api/your-selects'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(buildYourSelectsBody(context, nextExcluded, count)),
@@ -490,7 +483,7 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
               );
             },
             requestPicks: async (updatedContext, excluded: SelectExclusion[], count: 1 | 3) => {
-              const res = await fetch('/api/your-selects', {
+              const res = await fetch(apiUrl('/api/your-selects'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(buildYourSelectsBody(updatedContext, excluded, count)),
@@ -685,7 +678,7 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
             );
           },
           requestPicks: async (updatedContext, excluded: SelectExclusion[], count: 1 | 3) => {
-            const res = await fetch('/api/your-selects', {
+            const res = await fetch(apiUrl('/api/your-selects'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(buildYourSelectsBody(updatedContext, excluded, count)),

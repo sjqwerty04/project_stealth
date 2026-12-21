@@ -3,7 +3,6 @@ import { collection, doc, getDocs, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from './useAuth';
 import { callLlmForJSON } from '../lib/llm';
-import { loadSkill } from '../lib/skills';
 import { hasMeaningfulContext, recordTasteEvent, SNAPSHOT_FRESH_MS, useTaste } from '../lib/taste';
 
 type InsightsStats = {
@@ -100,7 +99,7 @@ ${snapshot.generated.compactForChat || JSON.stringify(snapshot.context)}
 
 Output JSON only:
 {"personaLine":"6-8 word present-tense identity statement","insights":["1 sentence","1 sentence","1 sentence"]}`,
-          loadSkill('taste-insight') || 'You are a film analyst. Be specific and wry.'
+          { skill: 'taste-insight' }
         );
 
         if (cancelled) return;

@@ -9,6 +9,8 @@ declare module '*.md?raw' {
 interface ImportMetaEnv {
   readonly VITE_SELECTS_SHA?: string;
   readonly VITE_TMDB_API_KEY?: string;
+  readonly VITE_OMDB_API_KEY?: string;
+  readonly VITE_API_BASE?: string;
   readonly VITE_APP_URL?: string;
 }
 

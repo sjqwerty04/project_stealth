@@ -1,3 +1,4 @@
+import { apiUrl } from '../lib/apiBase';
 import { useState, useEffect } from 'react';
 
 export function useLetterboxdRating(tmdbId: number | undefined, title?: string, year?: string) {
@@ -14,7 +15,7 @@ export function useLetterboxdRating(tmdbId: number | undefined, title?: string, 
       year: year || '',
     });
 
-    fetch(`/api/letterboxd-rating?${params.toString()}`)
+    fetch(apiUrl(`/api/letterboxd-rating?${params.toString()}`))
       .then((r) => (r.ok ? r.json() : { rating: null, filmUrl: null }))
       .then((data) => {
         if (cancelled) return;

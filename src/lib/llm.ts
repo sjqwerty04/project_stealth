@@ -1,3 +1,5 @@
+import { apiUrl } from './apiBase';
+
 const CACHE_PREFIX = 'llm_cache_';
 const CACHE_TTL = 1000 * 60 * 60 * 24;
 
@@ -113,13 +115,15 @@ export interface LlmCallOptions {
   reasoningEffort?: 'low' | 'medium' | 'high' | null;
 }
 
+export type LlmRoute = { skill?: string; promptId?: string };
+
 export const callLlm = async (
   prompt: string,
-  systemPrompt?: string,
+  route?: LlmRoute,
   options?: LlmCallOptions
 ): Promise<string | null> => {
   const cacheKey = hashPrompt(
-    prompt + (systemPrompt || '') + (options ? JSON.stringify(options) : '')
+    prompt + (route ? JSON.stringify(route) : '') + (options ? JSON.stringify(options) : '')
   );
 
   const memoryCached = memoryCache.get(cacheKey);
@@ -145,12 +149,13 @@ export const callLlm = async (
       throw new Error('Prompt exceeds maximum length');
     }
 
-    const response = await fetch('/api/llm', {
+    const response = await fetch(apiUrl('/api/llm'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         prompt,
-        systemPrompt,
+        skill: route?.skill,
+        promptId: route?.promptId,
         maxTokens: options?.maxTokens,
         reasoningEffort: options?.reasoningEffort,
       }),
@@ -188,11 +193,11 @@ export const callLlm = async (
 
 export const callLlmForJSON = async <T = any>(
   prompt: string,
-  systemPrompt?: string,
+  route?: LlmRoute,
   maxRetries: number = 2,
   options?: LlmCallOptions
 ): Promise<T | null> => {
-  const response = await callLlm(prompt, systemPrompt, options);
+  const response = await callLlm(prompt, route, options);
   if (!response) {
     return null;
   }
@@ -219,11 +224,7 @@ ${response}
 - Ensure all brackets and quotes are properly closed
 </rules>`;
 
-    const retryResponse = await callLlm(
-      repairPrompt,
-      'You are a JSON repair specialist. Your only job is to fix malformed JSON and output valid JSON.',
-      options
-    );
+    const retryResponse = await callLlm(repairPrompt, { promptId: 'json-repair' }, options);
     if (!retryResponse) continue;
 
     parsed = extractJSON(retryResponse);

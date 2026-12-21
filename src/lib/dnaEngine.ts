@@ -1,7 +1,6 @@
 import type { DNAMovie, DNAPerson } from '../stores/dnaStore';
 
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
+import { tmdbUrl } from './tmdbClient';
 
 const yearOf = (date?: string | null): string => (date ? date.slice(0, 4) : '');
 
@@ -16,8 +15,7 @@ export const getMovieDNA = async (
   movieId: number
 ): Promise<{ movie: DNAMovie; people: DNAPerson[] } | null> => {
   try {
-    const url = `${TMDB_BASE}/movie/${movieId}?api_key=${TMDB_API_KEY}&append_to_response=credits,images`;
-    const res = await fetch(url);
+    const res = await fetch(tmdbUrl(`/movie/${movieId}`, { append_to_response: 'credits,images' }));
     if (!res.ok) return null;
     const data = await res.json();
 
@@ -69,8 +67,7 @@ export const getPersonFilms = async (
   excludeMovieId?: number
 ): Promise<{ person: DNAPerson; films: DNAMovie[] } | null> => {
   try {
-    const url = `${TMDB_BASE}/person/${personId}?api_key=${TMDB_API_KEY}&append_to_response=movie_credits`;
-    const res = await fetch(url);
+    const res = await fetch(tmdbUrl(`/person/${personId}`, { append_to_response: 'movie_credits' }));
     if (!res.ok) return null;
     const data = await res.json();
 
