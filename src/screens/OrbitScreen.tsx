@@ -24,8 +24,7 @@ import { logActivity } from '../lib/activityLogger';
 import { setVerdict as setLedgerVerdict, type Verdict } from '../lib/library';
 import { recordTasteEvent, useTaste } from '../lib/taste';
 import { fallbackById } from '../lib/fallbackCatalog';
-
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
+import { tmdbUrl } from '../lib/tmdbClient';
 const orbitRequests = createOrbitRequestCoordinator(getNextMovie, undefined, getNextMovieBatch);
 
 export default function OrbitScreen() {
@@ -66,6 +65,7 @@ export default function OrbitScreen() {
   } = useOrbitStore();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [isWaitingForRecommendation, setIsWaitingForRecommendation] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [transitionColor, setTransitionColor] = useState('#1a1a2e');
@@ -115,7 +115,7 @@ export default function OrbitScreen() {
       try {
         // Fetch movie details from TMDB
         const response = await fetch(
-          `https://api.themoviedb.org/3/movie/${movieId}?api_key=${TMDB_API_KEY}&append_to_response=credits`,
+          tmdbUrl(`/movie/${movieId}`, { append_to_response: 'credits' }),
           { signal: controller.signal }
         );
 
@@ -189,6 +189,11 @@ export default function OrbitScreen() {
         if (cancelled || controller.signal.aborted) return;
         console.error('Failed to initialize orbit:', error);
         const film = fallbackById(movieId);
+        if (!film) {
+          setLoadError(true);
+          setIsLoading(false);
+          return;
+        }
         const entryMovie: OrbitMovie = {
           id: film.id,
           title: film.title,
@@ -518,6 +523,17 @@ export default function OrbitScreen() {
   const handleDismissOnboarding = useCallback(() => {
     setShowOnboarding(false);
   }, []);
+
+  if (loadError) {
+    return (
+      <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-base px-6 text-center text-fg">
+        <p>Could not open this film.</p>
+        <button type="button" className="min-h-11 underline" onClick={() => navigate(-1)}>
+          Back
+        </button>
+      </div>
+    );
+  }
 
   if (isLoading || !watchedReady) {
     return (

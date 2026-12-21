@@ -1,12 +1,11 @@
+import { apiUrl } from '../lib/apiBase';
 import { useState, useCallback } from 'react';
 import type { MovieSnippet } from './useMovieInsights';
 import { useAuth } from './useAuth';
 import { recordTasteEvent } from '../lib/taste';
 import { omitExcluded } from './selectExclusions';
 import { useWatchedExclusions } from './useWatchedExclusions';
-
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
+import { tmdbUrl } from '../lib/tmdbClient';
 
 export type ChatRec = { id: number; title: string; year: string; posterPath: string | null };
 export type ChatMessageUI = {
@@ -29,11 +28,7 @@ async function hydrate(recs: { title: string; year?: string }[]): Promise<ChatRe
   const results = await Promise.all(
     recs.slice(0, 8).map(async (r) => {
       try {
-        const url = new URL(`${TMDB_BASE}/search/movie`);
-        url.searchParams.set('api_key', TMDB_API_KEY);
-        url.searchParams.set('query', r.title);
-        if (r.year) url.searchParams.set('year', r.year);
-        const res = await fetch(url.toString());
+        const res = await fetch(tmdbUrl('/search/movie', { query: r.title, ...(r.year ? { year: r.year } : {}) }));
         if (!res.ok) return null;
         const data = await res.json();
         const hit = data.results?.[0];
@@ -69,7 +64,7 @@ export function useMovieChat(movie: ChatMovie, snippets: MovieSnippet[], taste?:
       setIsThinking(true);
 
       try {
-        const res = await fetch('/api/movie-chat', {
+        const res = await fetch(apiUrl('/api/movie-chat'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

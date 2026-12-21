@@ -104,7 +104,7 @@ describe('getCandidates', () => {
     const f = fakeFetch();
     f.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (/\/movie\/949\?/.test(url)) {
+      if (url.includes('/movie/949') && !url.includes('/recommendations') && !url.includes('/similar')) {
         return new Response(JSON.stringify({ id: 949, genres: [{ id: 35 }] }), { status: 200 });
       }
       const body = url.includes('/recommendations')

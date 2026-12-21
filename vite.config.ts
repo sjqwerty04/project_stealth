@@ -1,8 +1,10 @@
 import { execSync } from 'node:child_process'
+import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { iosDefines } from './src/lib/iosBuild'
 
 function selectsSha() {
   const fromVercel = process.env.VERCEL_GIT_COMMIT_SHA
@@ -24,9 +26,13 @@ function rewriteCallRoute(req: { url?: string }) {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  resolve: mode === 'ios'
+    ? { alias: { 'virtual:pwa-register/react': path.resolve('src/lib/pwaRegisterStub.ts') } }
+    : undefined,
   define: {
     'import.meta.env.VITE_SELECTS_SHA': JSON.stringify(SELECTS_SHA),
+    ...(mode === 'ios' ? iosDefines() : {}),
   },
   server: {
     proxy: {
@@ -60,7 +66,7 @@ export default defineConfig({
     },
     react(),
     tailwindcss(),
-    VitePWA({
+    ...(mode === 'ios' ? [] : [VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'selects-logo.png'],
       manifest: {
@@ -136,6 +142,6 @@ export default defineConfig({
       devOptions: {
         enabled: false,
       },
-    }),
+    })]),
   ],
-})
+}))

@@ -1,13 +1,9 @@
+import { tmdbUrl } from '../tmdbClient';
 import type { FilmPick } from './state';
 
 export type Candidate = FilmPick & { genreIds: number[]; voteCount: number; popularity: number };
 
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 const MAX_CANDIDATES = 12;
-
-function tmdbKey(): string {
-  return (import.meta.env?.VITE_TMDB_API_KEY as string | undefined) ?? '';
-}
 
 type TmdbLike = {
   id?: unknown;
@@ -91,7 +87,7 @@ function resultsOf(data: unknown): unknown[] {
 async function fetchGenreIds(id: number, fetchImpl: typeof fetch): Promise<number[]> {
   let p = detailCache.get(id);
   if (!p) {
-    p = fetchJson(fetchImpl, `${TMDB_BASE}/movie/${id}?api_key=${tmdbKey()}&language=en-US`).then(
+    p = fetchJson(fetchImpl, tmdbUrl(`/movie/${id}`, { language: 'en-US' })).then(
       (d) => tmdbResultToFilm(d).genreIds,
     );
     detailCache.set(id, p);
@@ -103,10 +99,9 @@ async function fetchGenreIds(id: number, fetchImpl: typeof fetch): Promise<numbe
 async function fetchPool(id: number, fetchImpl: typeof fetch): Promise<Candidate[]> {
   let p = poolCache.get(id);
   if (!p) {
-    const key = tmdbKey();
     p = Promise.all([
-      fetchJson(fetchImpl, `${TMDB_BASE}/movie/${id}/recommendations?api_key=${key}&language=en-US&page=1`),
-      fetchJson(fetchImpl, `${TMDB_BASE}/movie/${id}/similar?api_key=${key}&language=en-US&page=1`),
+      fetchJson(fetchImpl, tmdbUrl(`/movie/${id}/recommendations`, { language: 'en-US', page: '1' })),
+      fetchJson(fetchImpl, tmdbUrl(`/movie/${id}/similar`, { language: 'en-US', page: '1' })),
     ]).then(([rec, sim]) => {
       const byId = new Map<number, Candidate>();
       for (const r of [...resultsOf(rec), ...resultsOf(sim)]) {

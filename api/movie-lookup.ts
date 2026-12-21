@@ -3,6 +3,7 @@ import { callXai, extractJSON } from './_lib/xai.js';
 import { parseNeighbors } from '../src/lib/similar/parseNeighbors.js';
 import { parseSimilarAdjacencyRequest } from '../src/lib/similar/parseRequest.js';
 import type { FilmNeighbor } from '../src/lib/similar/types.js';
+import { TMDB_FORWARD_PARAMS, tmdbProxyPath } from '../src/lib/tmdbAllow.js';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
@@ -229,6 +230,39 @@ async function handleLookup(req: VercelRequest, res: VercelResponse) {
   }
 }
 
+async function proxyTmdb(req: VercelRequest, res: VercelResponse) {
+  const raw = typeof req.query.tmdb === 'string' ? req.query.tmdb : '';
+  const path = tmdbProxyPath(raw);
+  const key = tmdbKey();
+  if (!path || !key || key.includes('your_tmdb')) {
+    return res.status(400).json({ error: 'unavailable' });
+  }
+  const url = new URL(`${TMDB_BASE}${path}`);
+  url.searchParams.set('api_key', key);
+  for (const name of TMDB_FORWARD_PARAMS) {
+    const value = req.query[name];
+    if (typeof value === 'string' && value) url.searchParams.set(name, value);
+  }
+  const upstream = await fetch(url.toString());
+  const text = await upstream.text();
+  res.status(upstream.status);
+  res.setHeader('Content-Type', 'application/json');
+  return res.send(text);
+}
+
+async function proxyOmdb(req: VercelRequest, res: VercelResponse) {
+  const imdbId = typeof req.query.omdb === 'string' ? req.query.omdb : '';
+  const key = process.env.OMDB_API_KEY || process.env.VITE_OMDB_API_KEY || '';
+  if (!/^tt\d+$/.test(imdbId) || !key || key === 'placeholder_get_from_omdbapi_com') {
+    return res.status(400).json({ error: 'unavailable' });
+  }
+  const upstream = await fetch(`https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(key)}`);
+  const text = await upstream.text();
+  res.status(upstream.status);
+  res.setHeader('Content-Type', 'application/json');
+  return res.send(text);
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -236,6 +270,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method === 'POST') return handleAdjacency(req, res);
   if (req.method === 'GET') {
+    if (typeof req.query.tmdb === 'string') return proxyTmdb(req, res);
+    if (typeof req.query.omdb === 'string') return proxyOmdb(req, res);
     const searchQuery = typeof req.query.query === 'string' ? req.query.query.trim() : '';
     if (searchQuery) return handleSearch(req, res);
     return handleLookup(req, res);

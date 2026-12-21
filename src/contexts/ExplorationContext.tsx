@@ -6,6 +6,7 @@ import { callLlm } from '../lib/llm';
 import { recordTasteEvent } from '../lib/taste';
 import { omitExcluded, watchedExclusionPrompt } from '../hooks/selectExclusions';
 import { useWatchedExclusions } from '../hooks/useWatchedExclusions';
+import { tmdbUrl } from '../lib/tmdbClient';
 
 type ExploredMovie = {
   id: number;
@@ -34,10 +35,8 @@ type ExplorationContextType = {
 
 const ExplorationContext = createContext<ExplorationContextType | null>(null);
 
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-
 // System prompt for pattern analysis
-const PATTERN_SYSTEM_PROMPT = `You are a film-obsessed cinephile with encyclopedic knowledge of cinema. You excel at identifying meaningful patterns in viewing behavior. Your voice is playful and Letterboxd-style.`;
+const PATTERN_ROUTE = { promptId: 'pattern' } as const;
 
 // Pattern analysis prompt using XML structure
 const PATTERN_PROMPT = `<task>
@@ -81,7 +80,7 @@ If NO clear pattern: Respond with exactly "NO_PATTERN"
 </rules>`;
 
 // System prompt for show more recommendations
-const SHOW_MORE_SYSTEM_PROMPT = `You are an expert film curator who specializes in pattern recognition and recommending films that match specific vibes, themes, and aesthetics.`;
+const SHOW_MORE_ROUTE = { promptId: 'show-more' } as const;
 
 // Show more recommendations prompt
 const SHOW_MORE_PROMPT = `<task>
@@ -115,12 +114,7 @@ Return ONLY a valid JSON array (no markdown, no explanations):
 
 const searchTMDB = async (title: string, year?: string): Promise<any | null> => {
   try {
-    const url = new URL('https://api.themoviedb.org/3/search/movie');
-    url.searchParams.set('api_key', TMDB_API_KEY);
-    url.searchParams.set('query', title);
-    if (year) url.searchParams.set('year', year);
-
-    const response = await fetch(url.toString());
+    const response = await fetch(tmdbUrl('/search/movie', { query: title, ...(year ? { year } : {}) }));
     if (!response.ok) return null;
     const data = await response.json();
     return data.results?.[0] || null;
@@ -157,7 +151,7 @@ export function ExplorationProvider({ children }: { children: ReactNode }) {
         .join('\n');
 
       const prompt = PATTERN_PROMPT.replace('{movieList}', movieList);
-      const insight = await callLlm(prompt, PATTERN_SYSTEM_PROMPT);
+      const insight = await callLlm(prompt, PATTERN_ROUTE);
       
       // Only set pattern if it's valid (not NO_PATTERN)
       if (insight && !insight.trim().includes('NO_PATTERN')) {
@@ -222,7 +216,7 @@ export function ExplorationProvider({ children }: { children: ReactNode }) {
         .replace('{movieList}', movieList)
         + (watched ? `\n<already_watched>\n${watched}</already_watched>\n` : '');
 
-      const response = await callLlm(prompt, SHOW_MORE_SYSTEM_PROMPT);
+      const response = await callLlm(prompt, SHOW_MORE_ROUTE);
       if (!response) return [];
 
       // Parse JSON response

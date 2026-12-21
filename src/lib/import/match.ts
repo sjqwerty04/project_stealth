@@ -1,3 +1,5 @@
+import { apiUrl } from '../apiBase';
+import { tmdbUrl } from '../tmdbClient';
 import type { MediaType } from '../library/types';
 import { filmKey } from './letterboxd/parse';
 
@@ -18,10 +20,6 @@ export type MatchResult = {
 
 export type Lookup = (title: string, year?: string, imdbId?: string) => Promise<MatchedFilm | null>;
 
-const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_API_KEY = !TMDB_KEY || TMDB_KEY.includes('your_tmdb') ? '' : TMDB_KEY;
-const TMDB_BASE = 'https://api.themoviedb.org/3';
-
 function image(path: string | null | undefined, size: 'w500' | 'w780'): string {
   if (!path) return '';
   if (path.startsWith('http')) return path;
@@ -32,7 +30,7 @@ async function lookupViaApi(title: string, year?: string): Promise<MatchedFilm |
   const params = new URLSearchParams({ title });
   if (year) params.set('year', year);
   try {
-    const res = await fetch(`/api/movie-lookup?${params.toString()}`);
+    const res = await fetch(apiUrl(`/api/movie-lookup?${params.toString()}`));
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.id) return null;
@@ -51,9 +49,8 @@ async function lookupViaApi(title: string, year?: string): Promise<MatchedFilm |
 }
 
 async function lookupViaImdb(imdbId: string): Promise<MatchedFilm | null> {
-  if (!TMDB_API_KEY) return null;
   try {
-    const res = await fetch(`${TMDB_BASE}/find/${imdbId}?api_key=${TMDB_API_KEY}&external_source=imdb_id`);
+    const res = await fetch(tmdbUrl(`/find/${imdbId}`, { external_source: 'imdb_id' }));
     if (!res.ok) return null;
     const data = await res.json();
     const hit = data.movie_results?.[0] ?? data.tv_results?.[0];
@@ -72,13 +69,8 @@ async function lookupViaImdb(imdbId: string): Promise<MatchedFilm | null> {
 }
 
 async function lookupViaTmdb(title: string, year?: string): Promise<MatchedFilm | null> {
-  if (!TMDB_API_KEY) return null;
   try {
-    const url = new URL(`${TMDB_BASE}/search/movie`);
-    url.searchParams.set('api_key', TMDB_API_KEY);
-    url.searchParams.set('query', title);
-    if (year) url.searchParams.set('year', year);
-    const res = await fetch(url.toString());
+    const res = await fetch(tmdbUrl('/search/movie', { query: title, ...(year ? { year } : {}) }));
     if (!res.ok) return null;
     const data = await res.json();
     const hit = data.results?.[0];

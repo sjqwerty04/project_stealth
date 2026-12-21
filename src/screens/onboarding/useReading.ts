@@ -6,6 +6,7 @@ import { oklabCentroid, samplePosterColours } from '../../lib/onboarding/colour'
 import { computeTasteStats, loadStatsInput, posterUrlsFor } from '../../lib/onboarding/stats';
 import { parseSelectsProfile, templateProfile, type SelectsProfile, type TasteStats } from '../../lib/onboarding/profile';
 import type { OnboardingAction, OnboardingState } from '../../lib/onboarding/state';
+import { apiUrl } from '../../lib/apiBase';
 
 export const READING_MIN_MS = 2500;
 export const READING_MAX_MS = 12000;
@@ -13,7 +14,7 @@ export const READING_MAX_MS = 12000;
 export type ReadingProgress = { count: number; sampled: number; total: number; colours: string[] };
 
 async function fetchProfile(stats: TasteStats, picks: { positive: string[]; negative: string[]; axes: string[] }, signal: AbortSignal) {
-  const res = await fetch('/api/selects-profile', {
+  const res = await fetch(apiUrl('/api/selects-profile'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ stats, picks }),

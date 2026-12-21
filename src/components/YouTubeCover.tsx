@@ -1,4 +1,6 @@
+import { Capacitor } from '@capacitor/core';
 import { forwardRef, useEffect, useRef } from 'react';
+import { posterHold, readTrailerMessage, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from '../lib/youtubeFrame';
 
 type Props = {
   videoId: string;
@@ -8,6 +10,8 @@ type Props = {
   /** How long the still stays up before it fades. The title logo stays centered on the trailer. */
   holdMs?: number;
   onReveal?: (playing: boolean) => void;
+  /** Home stays muted. The film page turns this off after the viewer unmutes. */
+  lockMuted?: boolean;
 };
 
 export const COVER_FADE_MS = 900;
@@ -75,7 +79,7 @@ function cropIframe(iframe: HTMLIFrameElement) {
  * then reveal the cropped video and restart before the end card.
  */
 const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
-  { videoId, title = '', testId, poster, holdMs = DEFAULT_HOLD_MS, onReveal },
+  { videoId, title = '', testId, poster, holdMs = DEFAULT_HOLD_MS, onReveal, lockMuted = true },
   ref,
 ) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -89,7 +93,7 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
+    if (!mount || usesHttpsYouTubeFrame(Capacitor.isNativePlatform())) return;
     let player: YTPlayer | null = null;
     let timer = 0;
     let cancelled = false;
@@ -144,7 +148,7 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
                 onRevealRef.current?.(true);
               }
               if (!playing) {
-                event.target.mute();
+                if (lockMuted) event.target.mute();
                 event.target.playVideo();
               }
               if (duration > 2 && current > 1 && duration - current < 2) event.target.seekTo(0, true);
@@ -160,7 +164,77 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
       setRef(null);
       player?.destroy();
     };
-  }, [videoId, title, holdMs]);
+  }, [videoId, title, holdMs, lockMuted]);
+
+  useEffect(() => {
+    if (!usesHttpsYouTubeFrame(Capacitor.isNativePlatform())) return;
+    const mount = mountRef.current;
+    if (!mount) return;
+    const iframe = document.createElement('iframe');
+    iframe.src = youtubeFrameUrl(videoId);
+    iframe.title = title;
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    cropIframe(iframe);
+    // The still covers this. Opacity 0 keeps WKWebView from painting the player at all.
+    iframe.style.opacity = '1';
+    mount.replaceChildren(iframe);
+    setRef(iframe);
+    let revealed = false;
+    let failed = false;
+    let sawPlaying = false;
+    const started = performance.now();
+    const reveal = () => {
+      if (revealed) return;
+      const decision = posterHold({
+        failed,
+        sawPlaying,
+        elapsedMs: performance.now() - started,
+        holdMs,
+      });
+      if (decision !== 'drop') return;
+      revealed = true;
+      iframe.style.opacity = '1';
+      if (posterRef.current) posterRef.current.style.opacity = '0';
+      onRevealRef.current?.(true);
+    };
+    const onMessage = (event: MessageEvent) => {
+      const next = trailerReveal(readTrailerMessage(event.data));
+      if (next === 'hide') {
+        failed = true;
+        revealed = false;
+        iframe.style.opacity = '0';
+        if (posterRef.current) posterRef.current.style.opacity = '1';
+        return;
+      }
+      if (next === 'show') sawPlaying = true;
+      reveal();
+    };
+    window.addEventListener('message', onMessage);
+    const timer = window.setInterval(() => {
+      if (failed) return;
+      iframe.contentWindow?.postMessage(
+        lockMuted ? { func: 'mute', type: 'play' } : { type: 'play' },
+        '*',
+      );
+      reveal();
+    }, 400);
+    let cancelApp = () => {};
+    void import('@capacitor/app').then(({ App }) => {
+      void App.addListener('appStateChange', ({ isActive }) => {
+        iframe.contentWindow?.postMessage({ type: isActive ? 'play' : 'pause' }, '*');
+      }).then((handle) => {
+        cancelApp = () => void handle.remove();
+      });
+    });
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('message', onMessage);
+      cancelApp();
+      setRef(null);
+      iframe.remove();
+    };
+  }, [videoId, title, holdMs, lockMuted]);
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none bg-black" data-testid={testId}>
@@ -170,7 +244,7 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
           ref={posterRef}
           src={poster}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 z-10 h-full w-full object-cover"
           style={{ transition: `opacity ${COVER_FADE_MS}ms ease` }}
         />
       ) : null}

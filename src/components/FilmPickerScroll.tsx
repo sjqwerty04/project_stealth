@@ -3,6 +3,7 @@ import { Search, X, Check } from 'lucide-react';
 import { FALLBACK_FILMS, posterUrl } from '../lib/fallbackCatalog';
 import { fallbackSearchResults, searchFilms } from '../lib/filmSearch';
 import Skeleton from './ui/Skeleton';
+import { tmdbUrl } from '../lib/tmdbClient';
 
 interface Film {
   id: number;
@@ -16,8 +17,6 @@ interface FilmPickerScrollProps {
   onToggle: (film: Film) => void;
   maxSelect: number;
 }
-
-const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY as string;
 
 function tmdbResultToFilm(r: any): Film {
   return {
@@ -41,8 +40,8 @@ export default function FilmPickerScroll({ selected, onToggle, maxSelect }: Film
       setLoadingTrending(true);
       try {
         const [r1, r2] = await Promise.all([
-          fetch(`https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_KEY}&language=en-US&page=1`),
-          fetch(`https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_KEY}&language=en-US&page=2`),
+          fetch(tmdbUrl('/trending/movie/week', { language: 'en-US', page: '1' })),
+          fetch(tmdbUrl('/trending/movie/week', { language: 'en-US', page: '2' })),
         ]);
         const [d1, d2] = await Promise.all([r1.json(), r2.json()]);
         if (cancelled) return;

@@ -9,7 +9,7 @@
       "destination": "/call/index.html"
     },
     {
-      "source": "/((?!api/|call(?:/|$)).*)",
+      "source": "/((?!api/|call(?:/|$)|youtube-frame(?:/|$)).*)",
       "destination": "/index.html"
     }
   ],

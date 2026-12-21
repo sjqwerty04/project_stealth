@@ -29,6 +29,7 @@ import { logMovieAdded } from '../lib/analytics';
 import RecommendationCard from '../components/RecommendationCard';
 import type { RecommendationResult } from '../hooks/useRecommendation';
 import { callLlm } from '../lib/llm';
+import { tmdbUrl } from '../lib/tmdbClient';
 import HomeStrip from '../components/HomeStrip';
 import Skeleton from '../components/ui/Skeleton';
 import { useUserInsights } from '../hooks/useUserInsights';
@@ -56,8 +57,6 @@ const TRENDING_CACHE_KEY = 'movielove_trending_cache_v1';
 const TRENDING_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 // --- API Setup ---
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_PLACEHOLDER = 'https://placehold.co/200x300?text=Movie';
 const TMDB_BACKDROP_PLACEHOLDER = 'https://placehold.co/600x400?text=Backdrop';
 
@@ -176,8 +175,6 @@ const fetchLLMColors = async (movieTitle: string, year?: string | number): Promi
   const movieLabel = year ? `${movieTitle} (${year})` : movieTitle;
   console.log(`[fetchLLMColors] Starting for: "${movieLabel}"`);
 
-  const systemPrompt = `You are a color analysis expert specializing in movie poster design and color grading. You have perfect recall of theatrical release posters and their iconic color palettes.`;
-  
   const prompt = `<task>
 Identify the two most dominant, iconic colors from the official theatrical release poster for this film.
 </task>
@@ -207,7 +204,7 @@ Return ONLY a valid JSON object (no markdown, no code blocks):
 
   try {
     console.log(`[fetchLLMColors] Calling Grok API...`);
-    const text = await callLlm(prompt, systemPrompt);
+    const text = await callLlm(prompt, { promptId: 'poster-color' });
     
     if (!text) {
       console.warn('[fetchLLMColors] No response from Grok');
@@ -412,8 +409,6 @@ const normalizeDetailResult = (data: any, mediaType: 'movie' | 'tv'): Movie => {
 
 const generateMovieInsight = async (movieTitle: string, otherMovies: Array<{ title: string }>, rating?: RatingValue) => {
   try {
-    const systemPrompt = `You are a sarcastic film critic with a sharp wit. You love roasting movies and people's taste in films. Your voice is playful, slightly mean, but ultimately entertaining. Channel Letterboxd and Film Twitter energy.`;
-    
     const historyContext = otherMovies && otherMovies.length > 0 
       ? `\n<recent_watches>\n${otherMovies.map((m) => m.title).join(', ')}\n</recent_watches>` 
       : '';
@@ -460,7 +455,7 @@ ${historyContext}
 </rules>`;
     }
 
-    const text = await callLlm(prompt, systemPrompt);
+    const text = await callLlm(prompt, { promptId: 'roast' });
     return text || 'Enjoy the show!';
   } catch (error) {
     console.error('AI Error:', error);
@@ -550,15 +545,9 @@ export default function MovieCalendarApp() {
     let cancelled = false;
 
     const fetchFeatured = async () => {
-      if (!TMDB_API_KEY) {
-        setFeaturedMovies(MOCK_DB.slice(0, 8));
-        return;
-      }
       try {
         setIsLoadingFeatured(true);
-        const trendingRes = await fetch(
-          `${TMDB_BASE}/trending/all/week?api_key=${TMDB_API_KEY}&language=en-US`,
-        );
+        const trendingRes = await fetch(tmdbUrl('/trending/all/week', { language: 'en-US' }));
         if (!trendingRes.ok) throw new Error('TMDB trending fetch failed');
         const trendingData = await trendingRes.json();
         const items: any[] = (trendingData?.results ?? [])
@@ -569,8 +558,7 @@ export default function MovieCalendarApp() {
           items.map(async (item: any) => {
             const mediaType: 'movie' | 'tv' = item.media_type === 'tv' ? 'tv' : 'movie';
             try {
-              const url = `${TMDB_BASE}/${mediaType}/${item.id}?api_key=${TMDB_API_KEY}&language=en-US`;
-              const response = await fetch(url);
+              const response = await fetch(tmdbUrl(`/${mediaType}/${item.id}`, { language: 'en-US' }));
               if (!response.ok) throw new Error('TMDB detail fetch failed');
               const data = await response.json();
               return normalizeDetailResult(data, mediaType);
@@ -854,22 +842,18 @@ export default function MovieCalendarApp() {
     if (!selectedMovie || !selectedMovie.id) {
       return;
     }
-    if (!TMDB_API_KEY) {
-      setMovieHeroUrl(selectedMovie.backdrop ?? null);
-      return;
-    }
-
     const controller = new AbortController();
     const loadAssets = async () => {
       try {
         setIsLoadingLogo(true);
         const mediaType = selectedMovie.mediaType === 'tv' ? 'tv' : 'movie';
-        const url = new URL(`${TMDB_BASE}/${mediaType}/${selectedMovie.id}/images`);
-        url.searchParams.set('api_key', TMDB_API_KEY);
-        url.searchParams.set('include_image_language', 'en,null');
-        url.searchParams.set('language', 'en-US');
-
-        const res = await fetch(url.toString(), { signal: controller.signal });
+        const res = await fetch(
+          tmdbUrl(`/${mediaType}/${selectedMovie.id}/images`, {
+            include_image_language: 'en,null',
+            language: 'en-US',
+          }),
+          { signal: controller.signal },
+        );
         if (!res.ok) throw new Error('TMDB images fetch failed');
         const data = await res.json();
 

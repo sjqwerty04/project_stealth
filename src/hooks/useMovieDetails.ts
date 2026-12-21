@@ -1,11 +1,8 @@
+import { apiUrl } from '../lib/apiBase';
 import { useState, useCallback } from 'react';
 import { fallbackById } from '../lib/fallbackCatalog';
+import { omdbUrl, tmdbUrl } from '../lib/tmdbClient';
 import { parseWatchProviders, type WatchProviders } from '../lib/watchProviders';
-
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const OMDB_API_KEY = import.meta.env.VITE_OMDB_API_KEY || '';
-
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 
 export type MovieRatings = {
   imdb: string | null;
@@ -59,7 +56,7 @@ const formatRuntime = (minutes?: number | null): string => {
 // Fetch IMAX/Dolby info from IMDb technical specs via our API
 async function fetchIMDbTechSpecs(imdbId: string): Promise<{ isImax: boolean; isDolbyAtmos: boolean; isDolbyVision: boolean }> {
   try {
-    const response = await fetch(`/api/imdb-techspecs?imdbId=${imdbId}`);
+    const response = await fetch(apiUrl(`/api/imdb-techspecs?imdbId=${imdbId}`));
     if (!response.ok) {
       console.warn('Failed to fetch IMDb tech specs:', response.status);
       return { isImax: false, isDolbyAtmos: false, isDolbyVision: false };
@@ -90,12 +87,12 @@ export function useMovieDetails() {
       
       // Fetch main details, credits, videos, watch providers, images, and external IDs in parallel
       const [detailsRes, creditsRes, videosRes, providersRes, imagesRes, externalIdsRes] = await Promise.all([
-        fetch(`${TMDB_BASE}/${endpoint}/${movieId}?api_key=${TMDB_API_KEY}&language=en-US`),
-        fetch(`${TMDB_BASE}/${endpoint}/${movieId}/credits?api_key=${TMDB_API_KEY}`),
-        fetch(`${TMDB_BASE}/${endpoint}/${movieId}/videos?api_key=${TMDB_API_KEY}`),
-        fetch(`${TMDB_BASE}/${endpoint}/${movieId}/watch/providers?api_key=${TMDB_API_KEY}`),
-        fetch(`${TMDB_BASE}/${endpoint}/${movieId}/images?api_key=${TMDB_API_KEY}`),
-        fetch(`${TMDB_BASE}/${endpoint}/${movieId}/external_ids?api_key=${TMDB_API_KEY}`),
+        fetch(tmdbUrl(`/${endpoint}/${movieId}`, { language: 'en-US' })),
+        fetch(tmdbUrl(`/${endpoint}/${movieId}/credits`)),
+        fetch(tmdbUrl(`/${endpoint}/${movieId}/videos`)),
+        fetch(tmdbUrl(`/${endpoint}/${movieId}/watch/providers`)),
+        fetch(tmdbUrl(`/${endpoint}/${movieId}/images`)),
+        fetch(tmdbUrl(`/${endpoint}/${movieId}/external_ids`)),
       ]);
 
       if (!detailsRes.ok) {
@@ -180,11 +177,9 @@ export function useMovieDetails() {
       let certification: string | null = null;
       const imdbId = externalIdsData.imdb_id;
       
-      if (imdbId && OMDB_API_KEY && OMDB_API_KEY !== 'placeholder_get_from_omdbapi_com') {
+      if (imdbId) {
         try {
-          const omdbRes = await fetch(
-            `https://www.omdbapi.com/?i=${imdbId}&apikey=${OMDB_API_KEY}`
-          );
+          const omdbRes = await fetch(omdbUrl(imdbId));
           
           if (omdbRes.ok) {
             const omdbData = await omdbRes.json();
@@ -224,10 +219,8 @@ export function useMovieDetails() {
           console.error('Failed to fetch OMDb ratings:', err);
           // Continue without ratings if OMDb fails
         }
-      } else if (!imdbId) {
+      } else {
         console.warn('No IMDb ID found for this movie');
-      } else if (!OMDB_API_KEY || OMDB_API_KEY === 'placeholder_get_from_omdbapi_com') {
-        console.warn('OMDb API key not configured');
       }
 
       // Build initial tech specs with certification (IMAX/Dolby will be loaded async)
@@ -288,6 +281,11 @@ export function useMovieDetails() {
     } catch (err) {
       console.error('Failed to fetch movie details:', err);
       const film = fallbackById(movieId);
+      if (!film) {
+        setDetails(null);
+        setError('Could not load this film');
+        return null;
+      }
       const fallback: MovieDetails = {
         id: film.id,
         title: film.title,

@@ -8,8 +8,7 @@ import type { OrbitMovie, SwipeDirection } from '../stores/orbitStore';
 import { callLlmForJSON } from './llm';
 import { recordOrbitTiming } from './orbitTelemetry';
 
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
+import { tmdbUrl } from './tmdbClient';
 
 // Response schema. connection_reason is LAST to handle truncation
 export interface OrbitResponse {
@@ -20,7 +19,7 @@ export interface OrbitResponse {
   reason: string; // LAST - can be truncated safely
 }
 
-const ORBIT_SYSTEM_PROMPT = `You are a film scholar and cinematographer with deep expertise in visual storytelling, narrative structure, emotional resonance, and film analysis. You understand the nuanced connections between films across different dimensions.`;
+const ORBIT_ROUTE = { promptId: 'orbit' } as const;
 
 // ORBIT PROMPTS - 4 directional attributes using XML structure
 // UP = Visual (cinematography, colors)
@@ -277,12 +276,7 @@ const normalizeOrbitResponse = (parsed: any): OrbitResponse | null => {
 const searchTMDB = async (title: string, year?: string): Promise<any | null> => {
   const startedAt = performance.now();
   try {
-    const url = new URL(`${TMDB_BASE}/search/movie`);
-    url.searchParams.set('api_key', TMDB_API_KEY);
-    url.searchParams.set('query', title);
-    if (year) url.searchParams.set('year', year);
-
-    const response = await fetch(url.toString());
+    const response = await fetch(tmdbUrl('/search/movie', { query: title, ...(year ? { year } : {}) }));
     if (!response.ok) return null;
     
     const data = await response.json();
@@ -301,8 +295,7 @@ const searchTMDB = async (title: string, year?: string): Promise<any | null> => 
 const getMovieDetails = async (tmdbId: number): Promise<any | null> => {
   const startedAt = performance.now();
   try {
-    const url = `${TMDB_BASE}/movie/${tmdbId}?api_key=${TMDB_API_KEY}&append_to_response=credits`;
-    const response = await fetch(url);
+    const response = await fetch(tmdbUrl(`/movie/${tmdbId}`, { append_to_response: 'credits' }));
     if (!response.ok) return null;
     return response.json();
   } catch {
@@ -393,7 +386,7 @@ export const getNextMovie = async (
 
   const llmStartedAt = performance.now();
   try {
-    parsed = await callLlmForJSON(prompt, ORBIT_SYSTEM_PROMPT, 2, {
+    parsed = await callLlmForJSON(prompt, ORBIT_ROUTE, 2, {
       maxTokens: 300,
       reasoningEffort: 'low',
     });
@@ -471,7 +464,7 @@ export const getNextMovieBatch = async (
   const llmStartedAt = performance.now();
   let parsed: Record<string, any> | null = null;
   try {
-    parsed = await callLlmForJSON<Record<string, any>>(prompt, ORBIT_SYSTEM_PROMPT, 2, {
+    parsed = await callLlmForJSON<Record<string, any>>(prompt, ORBIT_ROUTE, 2, {
       maxTokens: 600,
       reasoningEffort: 'low',
     });

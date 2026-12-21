@@ -27,6 +27,7 @@ import AdminScreen from './screens/AdminScreen';
 import JoinScreen from './screens/JoinScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import AppShell from './components/AppShell';
+import NativeShell from './components/NativeShell';
 import SelectsCarouselPreviewScreen from './screens/SelectsCarouselPreviewScreen';
 import WhereToWatchPreviewScreen from './screens/WhereToWatchPreviewScreen';
 import SelectScorePreviewScreen from './screens/SelectScorePreviewScreen';
@@ -41,6 +42,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
     <BrowserRouter>
+      <NativeShell />
       <AuthProvider>
         <ExplorationProvider>
           <AppShell>

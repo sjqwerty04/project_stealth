@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { resolveSystem } from './_lib/llmRoute.js';
 import { callXai, XaiConfigError } from './_lib/xai.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -14,16 +15,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { prompt, systemPrompt, maxTokens, reasoningEffort } = req.body || {};
+  const { prompt, skill, promptId, maxTokens, reasoningEffort } = req.body || {};
 
   if (!prompt) {
     return res.status(400).json({ error: 'prompt is required' });
   }
 
+  const resolved = resolveSystem({ skill, promptId });
+  if ('error' in resolved) {
+    return res.status(400).json({ error: resolved.error });
+  }
+
   try {
     const text = await callXai({
       messages: [{ role: 'user', content: prompt }],
-      system: systemPrompt,
+      system: resolved.system,
       maxTokens: typeof maxTokens === 'number' ? maxTokens : 4096,
       reasoningEffort: reasoningEffort !== undefined ? reasoningEffort : 'medium',
     });
