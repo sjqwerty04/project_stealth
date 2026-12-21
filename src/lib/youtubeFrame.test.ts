@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from './youtubeFrame';
+import { coverReady, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from './youtubeFrame';
 
 describe('youtube frame', () => {
   it('uses the HTTPS frame only in the native app', () => {
@@ -11,6 +11,13 @@ describe('youtube frame', () => {
     expect(trailerReveal({ source: 'selects-yt', type: 'error', state: 150 })).toBe('hide');
     expect(trailerReveal({ source: 'selects-yt', type: 'state', state: 1 })).toBe('show');
     expect(trailerReveal({ type: 'error' })).toBe('ignore');
+  });
+
+  it('fades the still after the hold once playback has already started', () => {
+    expect(coverReady({ failed: false, sawPlaying: true, elapsedMs: 400, holdMs: 1100 })).toBe(false);
+    expect(coverReady({ failed: false, sawPlaying: true, elapsedMs: 1100, holdMs: 1100 })).toBe(true);
+    expect(coverReady({ failed: true, sawPlaying: true, elapsedMs: 2000, holdMs: 1100 })).toBe(false);
+    expect(coverReady({ failed: false, sawPlaying: false, elapsedMs: 2000, holdMs: 1100 })).toBe(false);
   });
 
   it('points the frame at the production origin and the video id', () => {

@@ -11,6 +11,16 @@ export function trailerReveal(message: { source?: string; type?: string; state?:
   return 'ignore';
 }
 
+/** The still stays until playback has been seen and the hold has elapsed. An early playing event still counts. */
+export function coverReady(input: {
+  failed: boolean;
+  sawPlaying: boolean;
+  elapsedMs: number;
+  holdMs: number;
+}): boolean {
+  return !input.failed && input.sawPlaying && input.elapsedMs >= input.holdMs;
+}
+
 export function youtubeFrameUrl(videoId: string, origin = IOS_API_BASE): string {
   const url = new URL('/youtube-frame/', origin);
   url.searchParams.set('v', videoId);

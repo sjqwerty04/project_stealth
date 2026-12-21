@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { forwardRef, useEffect, useRef } from 'react';
-import { trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from '../lib/youtubeFrame';
+import { coverReady, trailerReveal, usesHttpsYouTubeFrame, youtubeFrameUrl } from '../lib/youtubeFrame';
 
 type Props = {
   videoId: string;
@@ -179,7 +179,15 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
     setRef(iframe);
     let revealed = false;
     let failed = false;
+    let sawPlaying = false;
     const started = performance.now();
+    const reveal = () => {
+      if (revealed || !coverReady({ failed, sawPlaying, elapsedMs: performance.now() - started, holdMs })) return;
+      revealed = true;
+      iframe.style.opacity = '1';
+      if (posterRef.current) posterRef.current.style.opacity = '0';
+      onRevealRef.current?.(true);
+    };
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { source?: string; type?: string; state?: number };
       const next = trailerReveal(data || {});
@@ -189,12 +197,8 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
         if (posterRef.current) posterRef.current.style.opacity = '1';
         return;
       }
-      if (failed || next !== 'show' || revealed) return;
-      if (performance.now() - started < holdMs) return;
-      revealed = true;
-      iframe.style.opacity = '1';
-      if (posterRef.current) posterRef.current.style.opacity = '0';
-      onRevealRef.current?.(true);
+      if (next === 'show') sawPlaying = true;
+      reveal();
     };
     window.addEventListener('message', onMessage);
     const timer = window.setInterval(() => {
@@ -203,6 +207,7 @@ const YouTubeCover = forwardRef<HTMLIFrameElement, Props>(function YouTubeCover(
         lockMuted ? { func: 'mute', type: 'play' } : { type: 'play' },
         '*',
       );
+      reveal();
     }, 400);
     let cancelApp = () => {};
     void import('@capacitor/app').then(({ App }) => {
