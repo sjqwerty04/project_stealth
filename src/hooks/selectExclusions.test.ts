@@ -171,6 +171,22 @@ describe('select exclusions', () => {
     ).map((row) => row.id)).toEqual([11524]);
   });
 
+  it('puts 7-day cooldown films on the generate exclusion list without using them for display drops', () => {
+    const cached = [
+      { movieId: 1538, title: 'Collateral' },
+      { movieId: 11524, title: 'Thief' },
+      { movieId: 8195, title: 'Ronin' },
+    ];
+    const cooldown = buildSelectExclusions({
+      recentShown: [{ movieId: 1538, title: 'Collateral' }],
+    });
+    expect(dropExcludedPicks(cached, cooldown).map((row) => row.movieId)).toEqual([11524, 8195]);
+    const forDisplay = buildSelectExclusions({
+      ledgerWatched: [{ movieId: 949, title: 'Heat' }],
+    });
+    expect(dropExcludedPicks(cached, forDisplay).map((row) => row.movieId)).toEqual([1538, 11524, 8195]);
+  });
+
   it('does not generate while the library is empty or a slot is replacing', () => {
     expect(canGenerateSelects({ libraryReady: false, replacing: false })).toBe(false);
     expect(canGenerateSelects({ libraryReady: true, replacing: true })).toBe(false);

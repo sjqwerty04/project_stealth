@@ -1,11 +1,12 @@
-import { addDoc, collection, serverTimestamp, setDoc } from 'firebase/firestore';
+import { addDoc, collection, getDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity, type ActivityAction } from '../activityLogger';
 import { applyTasteEvent, shouldRebuildDiary } from './applyEvent';
 import { emptySnapshot } from './buildRecommendContext';
 import { generateSnapshot } from './generateSnapshot';
-import { getTaste, tasteDoc } from './getTaste';
-import { clearSelectsCache } from './selectsCache';
+import { parseSnapshot, tasteDoc } from './getTaste';
+import { persistTasteSnapshot } from './persistTaste';
+import { sanitizeTastePick, stripUndefined } from './ticketDay';
 import { GENERATE_DEBOUNCE_MS, type TasteEvent } from './types';
 
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
@@ -39,11 +40,6 @@ function activityFor(event: TasteEvent): { action: ActivityAction; metadata: Rec
   }
 }
 
-function shouldBustSelectsCache(event: TasteEvent) {
-  // A verdict or a night replaces one slot. The cache stays until that slot is saved.
-  return event.type === 'skip';
-}
-
 function scheduleRebuild(uid: string, eventId: string) {
   const existing = pending.get(uid);
   if (existing) clearTimeout(existing);
@@ -62,17 +58,17 @@ export async function recordTasteEvent(
   opts?: { email?: string | null }
 ): Promise<string> {
   const eventsRef = collection(db, 'users', uid, 'taste_events');
+  const storedEvent =
+    event.type === 'last_picks' ? { ...event, picks: event.picks.map(sanitizeTastePick) } : event;
   const docRef = await addDoc(eventsRef, {
-    event,
+    ...stripUndefined({ event: storedEvent }),
     createdAt: serverTimestamp(),
   });
 
-  const current = await getTaste(uid).catch(() => emptySnapshot());
+  const tasteSnap = await getDoc(tasteDoc(uid));
+  const current = tasteSnap.exists() ? parseSnapshot(tasteSnap.data()) : emptySnapshot();
   const next = applyTasteEvent(current, event, docRef.id);
-  await setDoc(tasteDoc(uid), next, { merge: true });
-  if (shouldBustSelectsCache(event)) {
-    clearSelectsCache(uid);
-  }
+  await persistTasteSnapshot(uid, next, event.type, tasteSnap.exists());
 
   if (shouldRebuildDiary(event)) {
     scheduleRebuild(uid, docRef.id);

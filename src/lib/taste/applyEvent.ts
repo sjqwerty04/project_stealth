@@ -1,5 +1,6 @@
 import { historyScore } from '../library/verdict';
 import { buildRecommendContext, withCompact } from './buildRecommendContext';
+import { mergeRecentShown, sanitizeTastePick, ticketDayKey } from './ticketDay';
 import { HISTORY_LIMIT, PREFERENCE_LIMIT, type TasteEvent, type TasteSnapshot } from './types';
 
 function uniqPref(list: string[], value: string): string[] {
@@ -36,18 +37,6 @@ function dropHistory(snapshot: TasteSnapshot, title: string): TasteSnapshot {
     context: {
       ...snapshot.context,
       history: snapshot.context.history.filter((h) => h.item.toLowerCase() !== title.toLowerCase()),
-    },
-  };
-}
-
-function bustLastPicks(snapshot: TasteSnapshot): TasteSnapshot {
-  if (!snapshot.generated.lastPicks.length && snapshot.generated.lastPicksAt == null) return snapshot;
-  return {
-    ...snapshot,
-    generated: {
-      ...snapshot.generated,
-      lastPicks: [],
-      lastPicksAt: null,
     },
   };
 }
@@ -89,7 +78,7 @@ export function applyTasteEvent(snapshot: TasteSnapshot, event: TasteEvent, even
       let preferences = dropPref(next.context.preferences, event.title);
       if (event.verdict === 'liked') preferences = uniqPref(preferences, event.title);
       if (event.verdict === 'nope') preferences = uniqPref(preferences, `dislikes: ${event.title}`);
-      next = bustLastPicks({ ...next, context: { ...next.context, preferences } });
+      next = { ...next, context: { ...next.context, preferences } };
       break;
     }
     case 'watched_remove': {
@@ -101,13 +90,13 @@ export function applyTasteEvent(snapshot: TasteSnapshot, event: TasteEvent, even
       break;
     }
     case 'skip': {
-      next = bustLastPicks({
+      next = {
         ...next,
         context: {
           ...next.context,
           preferences: uniqPref(next.context.preferences, `dislikes: ${event.title}`),
         },
-      });
+      };
       break;
     }
     case 'watchlist_add': {
@@ -128,7 +117,7 @@ export function applyTasteEvent(snapshot: TasteSnapshot, event: TasteEvent, even
       let preferences = dropPref(next.context.preferences, event.title);
       if (event.verdict === 'liked') preferences = uniqPref(preferences, event.title);
       if (event.verdict === 'nope') preferences = uniqPref(preferences, `dislikes: ${event.title}`);
-      next = bustLastPicks({ ...next, context: { ...next.context, preferences } });
+      next = { ...next, context: { ...next.context, preferences } };
       break;
     }
     case 'search': {
@@ -181,12 +170,16 @@ export function applyTasteEvent(snapshot: TasteSnapshot, event: TasteEvent, even
       break;
     }
     case 'last_picks': {
+      const at = Date.now();
+      const picks = event.picks.map(sanitizeTastePick);
       next = {
         ...next,
         generated: {
           ...next.generated,
-          lastPicks: event.picks,
-          lastPicksAt: Date.now(),
+          lastPicks: picks,
+          lastPicksAt: at,
+          lastPicksDayKey: ticketDayKey(at),
+          recentShownPicks: mergeRecentShown(next.generated.recentShownPicks, picks, at, next.generated.lastPicks),
         },
       };
       break;

@@ -6,6 +6,7 @@ import { starsOf, verdictOf } from '../library/verdict';
 import { axisFromUnknown, buildRecommendContext, emptySnapshot, meaningfulTags, withCompact } from './buildRecommendContext';
 import { generatedDiaryFields } from './parseSelectPicks';
 import { parseSnapshot, tasteDoc } from './getTaste';
+import { stripUndefined } from './ticketDay';
 import type { DiaryEvidence, FilmRef, LibraryStats, RatedFilm, TasteSnapshot } from './types';
 
 function millis(value: unknown): number {
@@ -217,13 +218,15 @@ export async function generateSnapshot(uid: string, fromEventId?: string | null)
         insightCards: current.generated.insightCards,
         lastPicks: current.generated.lastPicks,
         lastPicksAt: current.generated.lastPicksAt,
+        lastPicksDayKey: current.generated.lastPicksDayKey,
+        recentShownPicks: current.generated.recentShownPicks,
         library: evidence.library ?? null,
       },
     },
     evidence.library,
   );
   if (!currentSnap.exists()) {
-    await setDoc(tasteDoc(uid), next);
+    await setDoc(tasteDoc(uid), stripUndefined(next) as Record<string, unknown>);
     return next;
   }
   await setDoc(

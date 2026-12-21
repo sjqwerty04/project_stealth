@@ -8,13 +8,14 @@ import {
   hasMeaningfulContext,
   hitSelectsCache,
   mergeRecommendContext,
+  preferNewerTrio,
   readSelectsCache,
   recordTasteEvent,
   selectsRefreshDelay,
+  shownWithinCooldown,
   subscribeSelectsCache,
   useTaste,
   writeSelectsCache,
-  LAST_PICKS_FRESH_MS,
   type CalendarLogLike,
   type RecommendContext,
   type TastePick,
@@ -104,21 +105,27 @@ function fromStored(pick: TastePick): RecommendationResult {
 }
 
 function toStored(p: RecommendationResult): TastePick {
-  return {
+  const pick: TastePick = {
     movieId: p.movieId,
     title: p.title,
     year: p.year,
-    poster: p.poster,
-    backdrop: p.backdrop,
-    runtime: p.runtime,
-    mediaType: p.mediaType,
+    poster: p.poster || '',
     whyMatch: p.reason,
     confidence: p.confidence,
   };
+  if (p.backdrop) pick.backdrop = p.backdrop;
+  if (p.runtime) pick.runtime = p.runtime;
+  if (p.mediaType) pick.mediaType = p.mediaType;
+  return pick;
 }
 
-function resolveHit(uid: string, snapshotPicks: TastePick[], snapshotAt: number | null): RecommendationResult[] | null {
-  const hit = hitSelectsCache(uid, snapshotPicks, snapshotAt);
+function resolveHit(
+  uid: string,
+  snapshotPicks: TastePick[],
+  snapshotAt: number | null,
+  snapshotDayKey?: string | null,
+): RecommendationResult[] | null {
+  const hit = hitSelectsCache(uid, snapshotPicks, snapshotAt, Date.now(), snapshotDayKey);
   if (!hit) return null;
   return hit.picks.map(fromStored);
 }
@@ -297,13 +304,16 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
     [user, patchReplacement],
   );
 
-  const exclusionList = useCallback((includeLastPicks = true) => {
+  const exclusionList = useCallback((includeLastPicks = true, includeCooldown = true) => {
     return buildSelectExclusions({
       lastPicks: includeLastPicks ? picksRef.current : undefined,
       ledgerWatched: libraryRef.current.filter((film) => film.watched),
       sessionRated: sessionExcludedRef.current,
+      recentShown: includeCooldown
+        ? shownWithinCooldown(snapshot.generated.recentShownPicks, Date.now())
+        : undefined,
     });
-  }, []);
+  }, [snapshot.generated.recentShownPicks]);
 
   const rememberSessionExclusion = useCallback((rec: { movieId: number; title: string }) => {
     sessionExcludedRef.current = buildSelectExclusions({
@@ -325,8 +335,18 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
     const stored = snapshot.generated.lastPicks.map(fromStored);
     const replacing = replacingBlocksGenerate(replacementsRef.current);
     if (!canGenerateSelects({ libraryReady: !libraryLoading, replacing })) {
-      const hit = resolveHit(user.uid, snapshot.generated.lastPicks, snapshot.generated.lastPicksAt);
-      const source = hit?.length ? hit : stored.length ? stored : picksRef.current;
+      const hit = resolveHit(
+        user.uid,
+        snapshot.generated.lastPicks,
+        snapshot.generated.lastPicksAt,
+        snapshot.generated.lastPicksDayKey,
+      );
+      const placeholder = preferNewerTrio(
+        readSelectsCache(user.uid),
+        snapshot.generated.lastPicks,
+        snapshot.generated.lastPicksAt,
+      ).map(fromStored);
+      const source = hit?.length ? hit : placeholder.length ? placeholder : picksRef.current;
       const visible = coerceSelectTrio(picksRef.current, source.slice(0, 3));
       if (visible.length) {
         setPicks(visible);
@@ -336,14 +356,16 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
     }
 
     if (!force) {
-      const hit = resolveHit(user.uid, snapshot.generated.lastPicks, snapshot.generated.lastPicksAt);
+      const hit = resolveHit(
+        user.uid,
+        snapshot.generated.lastPicks,
+        snapshot.generated.lastPicksAt,
+        snapshot.generated.lastPicksDayKey,
+      );
       if (hit?.length) {
-        const visible = dropExcludedPicks(hit, exclusionList(false));
-        if (visible.length === hit.length) {
-          setPicks(visible);
-          setStatus('ready');
-          return visible;
-        }
+        setPicks(hit);
+        setStatus('ready');
+        return hit;
       }
     }
 
@@ -359,24 +381,31 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
     if (existing) {
       if (replacingBlocksGenerate(replacementsRef.current)) return picksRef.current;
       const shared = await existing;
-      const visible = coerceSelectTrio(picksRef.current, dropExcludedPicks(shared, exclusionList(false)));
+      const visible = coerceSelectTrio(picksRef.current, dropExcludedPicks(shared, exclusionList(true, true)));
       setPicks(visible);
       setStatus(visible.length ? 'ready' : 'empty');
       return visible;
     }
 
     const run = (async () => {
-      const cached = readSelectsCache(user.uid);
-      if (picksRef.current.length === 0 && cached?.picks.length) {
-        const visible = cached.picks.slice(0, 3).map(fromStored);
-        picksRef.current = visible;
-        setPicks(visible);
+      if (picksRef.current.length === 0) {
+        const placeholder = preferNewerTrio(
+          readSelectsCache(user.uid),
+          snapshot.generated.lastPicks,
+          snapshot.generated.lastPicksAt,
+        );
+        if (placeholder.length) {
+          const visible = placeholder.slice(0, 3).map(fromStored);
+          picksRef.current = visible;
+          setPicks(visible);
+        }
       }
+      const cached = readSelectsCache(user.uid);
       const havePicks = stored.length > 0 || (cached?.picks.length ?? 0) > 0 || picksRef.current.length > 0;
       setStatus(selectsStatusWhileBusy(picksRef.current.length, havePicks));
       setError(null);
       try {
-        const excluded = exclusionList();
+        const excluded = exclusionList(true, true);
         const requestPicks = async (nextExcluded: SelectExclusion[], count: 1 | 3) => {
           const res = await fetch('/api/your-selects', {
             method: 'POST',
@@ -415,20 +444,7 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
           try {
             await recordTasteEvent(
               user.uid,
-              {
-                type: 'last_picks',
-                picks: shown.map((p) => ({
-                  movieId: p.movieId,
-                  title: p.title,
-                  year: p.year,
-                  poster: p.poster,
-                  backdrop: p.backdrop,
-                  runtime: p.runtime,
-                  mediaType: p.mediaType,
-                  whyMatch: p.reason,
-                  confidence: p.confidence,
-                })),
-              },
+              { type: 'last_picks', picks: shown.map(toStored) },
               { email: user.email }
             );
           } catch (err) {
@@ -462,7 +478,7 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
           const nextFromStart = await executeSelectReplacement({
             slotId,
             picks: picksRef.current,
-            extraExcluded: exclusionList(false),
+            extraExcluded: exclusionList(false, true),
             feedbackSaved: true,
             saveFeedback: async () => {},
             onFeedbackSaved: () => {},
@@ -507,27 +523,39 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
       return;
     }
     if (replacingBlocksGenerate(replacementsRef.current)) return;
-    const hit = resolveHit(user.uid, snapshot.generated.lastPicks, snapshot.generated.lastPicksAt);
-    const stale = readSelectsCache(user.uid);
-    const source = hit?.length ? hit : stale?.picks.length ? stale.picks.map(fromStored) : [];
-    if (source.length > 0) {
-      const visible = source.slice(0, 3);
+    const hit = resolveHit(
+      user.uid,
+      snapshot.generated.lastPicks,
+      snapshot.generated.lastPicksAt,
+      snapshot.generated.lastPicksDayKey,
+    );
+    if (hit?.length) {
+      const visible = hit.slice(0, 3);
       picksRef.current = visible;
       setPicks(visible);
       setStatus('ready');
-      if (hit?.length && source.length >= 3) {
-        const openSlots = openSelectSlots(visible, exclusionList(false));
-        if (openSlots.length === 0) return;
-        if (tasteLoading || libraryLoading) return;
-        const slotIds = openSlots.filter((id): id is SelectSlotId => id === 0 || id === 1 || id === 2);
-        void fillOpenSlots(slotIds);
-        return;
-      }
+      const openSlots = openSelectSlots(visible, exclusionList(false, false));
+      if (openSlots.length === 0) return;
       if (tasteLoading || libraryLoading) return;
+      const slotIds = openSlots.filter((id): id is SelectSlotId => id === 0 || id === 1 || id === 2);
+      void fillOpenSlots(slotIds);
+      return;
+    }
+    const placeholder = preferNewerTrio(
+      readSelectsCache(user.uid),
+      snapshot.generated.lastPicks,
+      snapshot.generated.lastPicksAt,
+    );
+    if (placeholder.length) {
+      const visible = placeholder.slice(0, 3).map(fromStored);
+      picksRef.current = visible;
+      setPicks(visible);
+      setStatus('ready');
     } else if (tasteLoading || libraryLoading) {
       if (picksRef.current.length === 0) setStatus('loading');
       return;
     }
+    if (tasteLoading || libraryLoading) return;
     if (!hasMeaningfulContext(context)) {
       if (picksRef.current.length === 0) {
         setPicks([]);
@@ -550,7 +578,6 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
       refreshArmedAt.current,
       cached?.picks.length ? cached.at : undefined,
       Date.now(),
-      LAST_PICKS_FRESH_MS,
     );
     if (delay == null || !cached) return;
     refreshArmedAt.current = cached.at;
@@ -635,7 +662,7 @@ export function useRecommendation(opts?: { events?: CalendarLogLike[] }) {
         >({
           slotId,
           picks: picksRef.current,
-          extraExcluded: exclusionList(),
+          extraExcluded: exclusionList(true, true),
           feedbackSaved,
           saveFeedback: async () => {
             if (feedback === 'skip') {

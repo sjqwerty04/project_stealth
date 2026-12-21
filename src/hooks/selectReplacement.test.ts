@@ -120,6 +120,61 @@ describe('select replacement', () => {
     ).rejects.toThrow('No new select available');
   });
 
+  it('replaces a watched slot with a fresh film and persists the other two', async () => {
+    const persistPicks = vi.fn(async () => {});
+    const next = await executeSelectReplacement<Pick, RawPick, { profile: string }>({
+      slotId: 0,
+      picks,
+      extraExcluded: [{ id: '1538', title: 'Collateral' }],
+      feedbackSaved: false,
+      saveFeedback: vi.fn(async () => {}),
+      onFeedbackSaved: vi.fn(),
+      readContext: async () => ({ profile: 'crime' }),
+      requestPicks: async () => [{ title: 'Manhunter', id: '4' }],
+      hydratePick: async () => ({ movieId: 4, title: 'Manhunter' }),
+      persistPicks,
+    });
+    expect(next).toEqual([
+      { movieId: 4, title: 'Manhunter' },
+      { movieId: 2, title: 'Zodiac' },
+      { movieId: 3, title: 'Thief' },
+    ]);
+    expect(persistPicks).toHaveBeenCalledWith(next);
+  });
+
+  it('replaces a swapped slot with a cooldown-respecting film and leaves siblings intact', async () => {
+    const requestPicks = vi.fn(async () => [{ title: 'Manhunter', id: '4' }]);
+    const persistPicks = vi.fn(async () => {});
+    const next = await executeSelectReplacement<Pick, RawPick, { profile: string }>({
+      slotId: 2,
+      picks,
+      extraExcluded: [{ id: '1051', title: 'The French Connection' }],
+      feedbackSaved: false,
+      saveFeedback: vi.fn(async () => {}),
+      onFeedbackSaved: vi.fn(),
+      readContext: async () => ({ profile: 'crime' }),
+      requestPicks,
+      hydratePick: async () => ({ movieId: 4, title: 'Manhunter' }),
+      persistPicks,
+    });
+    expect(requestPicks).toHaveBeenCalledWith(
+      { profile: 'crime' },
+      expect.arrayContaining([
+        { id: '1', title: 'Heat' },
+        { id: '2', title: 'Zodiac' },
+        { id: '3', title: 'Thief' },
+        { id: '1051', title: 'The French Connection' },
+      ]),
+      1,
+    );
+    expect(next).toEqual([
+      { movieId: 1, title: 'Heat' },
+      { movieId: 2, title: 'Zodiac' },
+      { movieId: 4, title: 'Manhunter' },
+    ]);
+    expect(persistPicks).toHaveBeenCalledWith(next);
+  });
+
   it('asks for three picks when the one-pick batch is only a watched film', async () => {
     const requestPicks = vi.fn(async (_ctx: { profile: string }, _excluded: unknown, count: 1 | 3 = 1) => {
       if (count === 1) return [{ title: 'Collateral', id: '1538' }];

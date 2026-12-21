@@ -239,7 +239,7 @@ describe('applyTasteEvent', () => {
     expect(next.context.history[0]).toMatchObject({ item: 'Collateral', rating: 5 });
   });
 
-  it('busts last picks on a rec verdict so the rated film cannot reuse the 6h cache', () => {
+  it('keeps the locked ticket trio on a rec verdict so siblings survive a watched slot', () => {
     const seeded = applyTasteEvent(
       emptySnapshot(),
       {
@@ -253,6 +253,22 @@ describe('applyTasteEvent', () => {
             whyMatch: 'Wolverine, finally tired.',
             confidence: 0.9,
           },
+          {
+            movieId: 949,
+            title: 'Heat',
+            year: 1995,
+            poster: 'h',
+            whyMatch: 'Night drives.',
+            confidence: 0.9,
+          },
+          {
+            movieId: 11524,
+            title: 'Thief',
+            year: 1981,
+            poster: 't',
+            whyMatch: 'Crews.',
+            confidence: 0.8,
+          },
         ],
       },
       'e0',
@@ -263,8 +279,43 @@ describe('applyTasteEvent', () => {
       'e1',
     );
     expect(next.context.history.some((row) => row.item === 'Logan')).toBe(true);
-    expect(next.generated.lastPicks).toEqual([]);
-    expect(next.generated.lastPicksAt).toBeNull();
+    expect(next.generated.lastPicks.map((row) => row.title)).toEqual(['Logan', 'Heat', 'Thief']);
+    expect(next.generated.lastPicksAt).toBe(seeded.generated.lastPicksAt);
+  });
+
+  it('keeps the locked ticket trio on skip so a swap can replace only one slot', () => {
+    const seeded = applyTasteEvent(
+      emptySnapshot(),
+      {
+        type: 'last_picks',
+        picks: [
+          { movieId: 1, title: 'Heat', year: 1995, poster: 'h', whyMatch: 'Night.', confidence: 0.9 },
+          { movieId: 2, title: 'Thief', year: 1981, poster: 't', whyMatch: 'Crews.', confidence: 0.8 },
+          { movieId: 3, title: 'Ronin', year: 1998, poster: 'r', whyMatch: 'Jobs.', confidence: 0.7 },
+        ],
+      },
+      'e0',
+    );
+    const next = applyTasteEvent(seeded, { type: 'skip', movieId: 2, title: 'Thief' }, 'e1');
+    expect(next.generated.lastPicks.map((row) => row.title)).toEqual(['Heat', 'Thief', 'Ronin']);
+    expect(next.context.preferences.some((row) => row.includes('Thief'))).toBe(true);
+  });
+
+  it('records lastPicksDayKey and recentShownPicks when locking a ticket day', () => {
+    const next = applyTasteEvent(
+      emptySnapshot(),
+      {
+        type: 'last_picks',
+        picks: [
+          { movieId: 1, title: 'Heat', year: 1995, poster: 'h', whyMatch: 'Night.', confidence: 0.9 },
+        ],
+      },
+      'e0',
+    );
+    expect(next.generated.lastPicksDayKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(next.generated.recentShownPicks).toEqual([
+      expect.objectContaining({ movieId: 1, title: 'Heat' }),
+    ]);
   });
 });
 
@@ -318,6 +369,8 @@ describe('generatedDiaryFields', () => {
     });
     expect(Object.keys(fields)).not.toContain('generated.lastPicks');
     expect(Object.keys(fields)).not.toContain('generated.lastPicksAt');
+    expect(Object.keys(fields)).not.toContain('generated.lastPicksDayKey');
+    expect(Object.keys(fields)).not.toContain('generated.recentShownPicks');
   });
 });
 

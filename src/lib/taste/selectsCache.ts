@@ -1,8 +1,10 @@
-import { LAST_PICKS_FRESH_MS, type TastePick } from './types';
+import { nextTicketRolloverMs, ticketDayKey } from './ticketDay';
+import type { TastePick } from './types';
 
 export type CachedSelects = {
   picks: TastePick[];
   at: number;
+  dayKey?: string;
 };
 
 const memory = new Map<string, CachedSelects>();
@@ -78,22 +80,26 @@ export function firstSentence(text: string): string {
   return (match ? match[0] : protectedText).replace(/\0/g, '.').trim();
 }
 
-/** Milliseconds until a 6h refresh. Null means this cache stamp is already armed. */
+function entryDayKey(entry: { at: number; dayKey?: string }): string {
+  return entry.dayKey || ticketDayKey(entry.at);
+}
+
+/** Milliseconds until the next 6:00 AM local rollover. Zero if the cached stamp is already a prior ticket day. */
 export function selectsRefreshDelay(
   armedAt: number | null,
   cachedAt: number | undefined,
   now: number,
-  freshMs: number,
 ): number | null {
   if (cachedAt == null || !Number.isFinite(cachedAt)) return null;
   if (armedAt === cachedAt) return null;
-  return Math.max(0, freshMs - (now - cachedAt));
+  if (ticketDayKey(cachedAt) !== ticketDayKey(now)) return 0;
+  return nextTicketRolloverMs(now);
 }
 
 export function selectsCacheFresh(entry: CachedSelects | null, now = Date.now()): entry is CachedSelects {
   if (!entry?.picks?.length) return false;
   if (!Number.isFinite(entry.at) || entry.at <= 0) return false;
-  return now - entry.at < LAST_PICKS_FRESH_MS;
+  return entryDayKey(entry) === ticketDayKey(now);
 }
 
 /** One film occupies one slot. A cache written by an older build can hold the same film more than once. */
@@ -116,7 +122,11 @@ export function readSelectsCache(uid: string): CachedSelects | null {
   try {
     const parsed = JSON.parse(raw) as CachedSelects;
     if (!Array.isArray(parsed?.picks) || !parsed.picks.length) return null;
-    const healed: CachedSelects = { ...parsed, picks: uniqueByMovieId(parsed.picks) };
+    const healed: CachedSelects = {
+      ...parsed,
+      picks: uniqueByMovieId(parsed.picks),
+      dayKey: parsed.dayKey || ticketDayKey(parsed.at),
+    };
     memory.set(uid, healed);
     return healed;
   } catch {
@@ -124,8 +134,13 @@ export function readSelectsCache(uid: string): CachedSelects | null {
   }
 }
 
-export function writeSelectsCache(uid: string, picks: TastePick[], at = Date.now()): CachedSelects {
-  const entry: CachedSelects = { picks: uniqueByMovieId(picks), at };
+export function writeSelectsCache(
+  uid: string,
+  picks: TastePick[],
+  at = Date.now(),
+  dayKey = ticketDayKey(at),
+): CachedSelects {
+  const entry: CachedSelects = { picks: uniqueByMovieId(picks), at, dayKey };
   memory.set(uid, entry);
   persistSet(uid, JSON.stringify(entry));
   emitSelectsCache(uid);
@@ -179,17 +194,17 @@ export function hitSelectsCache(
   uid: string,
   snapshotPicks: TastePick[],
   snapshotAt: number | null,
-  now = Date.now()
+  now = Date.now(),
+  snapshotDayKey?: string | null,
 ): CachedSelects | null {
   const cached = readSelectsCache(uid);
-  if (snapshotPicks.length && snapshotAt && cached?.at && snapshotAt > cached.at) {
-    const fromSnap = writeSelectsCache(uid, snapshotPicks, snapshotAt);
-    return selectsCacheFresh(fromSnap, now) ? fromSnap : null;
+  const today = ticketDayKey(now);
+  const snapDay = snapshotDayKey || (snapshotAt ? ticketDayKey(snapshotAt) : null);
+  const snapFresh = Boolean(snapshotPicks.length && snapshotAt && snapDay === today);
+
+  if (snapFresh && snapshotAt != null && (!cached?.at || snapshotAt > cached.at)) {
+    return writeSelectsCache(uid, snapshotPicks, snapshotAt, snapDay ?? today);
   }
   if (selectsCacheFresh(cached, now)) return cached;
-  if (snapshotPicks.length && snapshotAt) {
-    const fromSnap = writeSelectsCache(uid, snapshotPicks, snapshotAt);
-    return selectsCacheFresh(fromSnap, now) ? fromSnap : null;
-  }
   return null;
 }
