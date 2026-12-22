@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foldLegacy } from './backfill';
-import { emptyFilm, mergeFilm, parseFilm } from './ledger';
+import { emptyFilm, mergeFilm, parseFilm, watchNightPatch } from './ledger';
 import { historyScore, starsOf, verdictFromImdb, verdictFromLegacy, verdictFromStars, verdictOf } from './verdict';
 
 describe('verdictFromStars', () => {
@@ -87,6 +87,39 @@ describe('mergeFilm', () => {
 
   it('counts a watched film at least once', () => {
     expect(mergeFilm(emptyFilm(1, 'Heat'), { watched: true }).watchCount).toBe(1);
+  });
+});
+
+describe('watchNightPatch', () => {
+  it('records the watch day on watchDates when a date is provided', () => {
+    const existing = emptyFilm(216015, 'No Escape');
+    const next = mergeFilm(
+      existing,
+      watchNightPatch(existing, {
+        movieId: 216015,
+        title: 'No Escape',
+        date: '2026-12-22T12:00:00',
+        verdict: 'liked',
+        source: 'calendar',
+      }),
+    );
+    expect(next.watchDates).toEqual(['2026-12-22']);
+    expect(next.firstWatchedAt).toBe('2026-12-22');
+    expect(next.lastWatchedAt).toBe('2026-12-22');
+    expect(next.watched).toBe(true);
+    expect(next.verdict).toBe('liked');
+    expect(next.watchCount).toBe(1);
+  });
+
+  it('does not invent a watch day when the date is missing', () => {
+    const existing = emptyFilm(1, 'Heat');
+    const next = mergeFilm(
+      existing,
+      watchNightPatch(existing, { movieId: 1, title: 'Heat', source: 'rec' }),
+    );
+    expect(next.watchDates).toEqual([]);
+    expect(next.firstWatchedAt).toBeNull();
+    expect(next.watched).toBe(true);
   });
 });
 

@@ -6,7 +6,7 @@ import { useRecommendation, type SelectSlotId } from '../hooks/useRecommendation
 import YouTubeCover, { COVER_FADE_MS } from './YouTubeCover';
 import FilmLogo from './FilmLogo';
 import { eventsWithWatchDates } from '../lib/filmNights';
-import { eventDayKey, localDayKey, stripFill } from '../lib/stripDays';
+import { eventDayKey, localNoonStamp, stripFill } from '../lib/stripDays';
 import HomeTickets from './HomeTickets';
 import { CraftGraphView } from './CraftWheel';
 import type { FilmArt, SelectFilm } from './SelectsCarousel';
@@ -634,13 +634,12 @@ export default function HomeStrip({
               void replaceSelect(slotId, verdict);
             }}
             onLogToday={(slotId, verdict) => {
-              const day = localDayKey(new Date());
               void logSelectToday(slotId, verdict, async (rec) => {
                 await onLogNight({
                   movieId: rec.movieId,
                   title: rec.title,
                   poster: rec.poster,
-                  date: `${day}T12:00:00`,
+                  date: localNoonStamp(),
                   inviteFriend: false,
                   verdict,
                   status: 'watched',

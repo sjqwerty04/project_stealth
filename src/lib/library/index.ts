@@ -21,6 +21,7 @@ export {
   mergeFilm,
   parseFilm,
   watchDaysOf,
+  watchNightPatch,
   recordWatch,
   removeWatchNight,
   setOnWatchlist,

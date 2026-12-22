@@ -212,11 +212,10 @@ export type WatchInput = {
   source: FilmSource;
 };
 
-/** Record one watch. Increments the count and widens the date range. */
-export async function recordWatch(uid: string, input: WatchInput, db: Firestore = defaultDb): Promise<LibraryFilm> {
-  const existing = (await getFilm(uid, input.movieId, db)) ?? emptyFilm(input.movieId, input.title);
-  const day = input.date ? input.date.slice(0, 10) : null;
-  const next = mergeFilm(existing, {
+/** Ledger patch for one diary night. Taste-only likes must not call this. */
+export function watchNightPatch(existing: LibraryFilm, input: WatchInput): LibraryFilmPatch {
+  const day = input.date ? isoDay(input.date) : null;
+  return {
     title: input.title,
     year: input.year,
     poster: input.poster,
@@ -226,11 +225,18 @@ export async function recordWatch(uid: string, input: WatchInput, db: Firestore 
     watchCount: existing.watchCount + 1,
     firstWatchedAt: day,
     lastWatchedAt: day,
+    ...(day ? { watchDates: [day] } : {}),
     ...(input.verdict !== undefined ? { verdict: input.verdict } : {}),
     ...(input.stars !== undefined ? { stars: input.stars } : {}),
     onWatchlist: false,
     sources: [input.source],
-  });
+  };
+}
+
+/** Record one watch. Increments the count and widens the date range. */
+export async function recordWatch(uid: string, input: WatchInput, db: Firestore = defaultDb): Promise<LibraryFilm> {
+  const existing = (await getFilm(uid, input.movieId, db)) ?? emptyFilm(input.movieId, input.title);
+  const next = mergeFilm(existing, watchNightPatch(existing, input));
   await setDoc(filmDoc(uid, input.movieId, db), next);
   return next;
 }

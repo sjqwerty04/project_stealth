@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 import FilmLogo from './FilmLogo';
 import { Mark } from './ui';
 import SelectsChaseLoader from './ui/SelectsChaseLoader';
-import VerdictPicker from './VerdictPicker';
+import VerdictPicker, { LogTodayButton } from './VerdictPicker';
 import { selectSlotLoaderVisible } from './homeStripLogic';
 import type { FilmArt, SelectFilm } from './SelectsCarousel';
 import type { SelectReplacement, SelectSlotId } from '../hooks/useRecommendation';
@@ -225,19 +225,22 @@ export default function HomeTickets({
                     disabled={loading}
                     size="sm"
                     labels={WATCHED_LABELS}
-                    extra={{
-                      label: 'Log Today',
-                      testId: `log-today-${film.slotId}`,
-                      onClick: () => {
-                        setPicker(null);
-                        setLogOpen(film.slotId);
-                      },
+                  />
+                  <LogTodayButton
+                    testId={`log-today-${film.slotId}`}
+                    disabled={loading}
+                    onClick={() => {
+                      setPicker(null);
+                      setLogOpen(film.slotId);
                     }}
                   />
                 </div>
               ) : null}
               {logOpen === film.slotId ? (
                 <div data-testid={`log-today-picker-${film.slotId}`} data-carousel-control className="border border-line bg-base-2 p-3">
+                  <p className="mb-2 font-spec text-[10px] uppercase tracking-widest text-fg-3">
+                    Watched today · add to timeline
+                  </p>
                   <VerdictPicker
                     value={null}
                     onChange={(verdict) => {

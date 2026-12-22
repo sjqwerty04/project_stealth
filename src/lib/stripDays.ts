@@ -1,10 +1,24 @@
 import { format } from 'date-fns';
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** Calendar day in the viewer's zone. `toISOString()` is the previous day west of UTC. */
 export function localDayKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** Local diary stamp. Avoid `Date#toISOString()` — that buckets by UTC and can shift the day. */
+export function localNoonStamp(date: Date | string = new Date()): string {
+  if (typeof date === 'string') {
+    const day = date.slice(0, 10);
+    if (DAY.test(day)) return `${day}T12:00:00`;
+    const parsed = new Date(date);
+    if (!Number.isNaN(parsed.getTime())) return `${localDayKey(parsed)}T12:00:00`;
+    return `${localDayKey(new Date())}T12:00:00`;
+  }
+  return `${localDayKey(date)}T12:00:00`;
 }
 
 export function eventDayKey(date: unknown): string {

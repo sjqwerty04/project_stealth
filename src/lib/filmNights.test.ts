@@ -46,4 +46,11 @@ describe('eventsWithWatchDates', () => {
     const film = mergeFilm(emptyFilm(1, 'Old'), { watched: true, firstWatchedAt: '2023-02-01', lastWatchedAt: '2023-02-01' });
     expect(eventsWithWatchDates([], [film]).map((e) => e.date.slice(0, 10))).toEqual(['2023-02-01']);
   });
+
+  it('does not put an undated watched film on the Day Reel', () => {
+    const film = mergeFilm(emptyFilm(300671, '13 Hours'), { watched: true, verdict: 'liked' });
+    expect(film.watchDates).toEqual([]);
+    expect(film.firstWatchedAt).toBeNull();
+    expect(eventsWithWatchDates([], [film])).toEqual([]);
+  });
 });
