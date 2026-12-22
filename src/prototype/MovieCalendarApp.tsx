@@ -19,7 +19,7 @@ import SelectsChaseLoader from '../components/ui/SelectsChaseLoader';
 import FeedbackFAB from '../components/FeedbackFAB';
 import { useCalendarLogs, eventVerdict, type CalendarEvent } from '../hooks/useCalendarLogs';
 import { eventsWithWatchDates } from '../lib/filmNights';
-import { eventDayKey, localDayKey } from '../lib/stripDays';
+import { eventDayKey, localDayKey, localNoonStamp } from '../lib/stripDays';
 import { useLibrary } from '../lib/library';
 import VerdictPicker, { VerdictBadge } from '../components/VerdictPicker';
 import type { Verdict } from '../lib/library';
@@ -805,7 +805,7 @@ export default function MovieCalendarApp() {
       movieId: selectedMovie.id,
       title: selectedMovie.title,
       poster: selectedMovie.poster,
-      date: selectedDate.toISOString(),
+      date: localNoonStamp(selectedDate),
       inviteFriend,
       verdict: isPast ? rating : null,
       status: isPast ? 'watched' as const : 'planned' as const,

@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import React from 'react';
 import { SelectCard } from './SelectsCarousel';
+import HomeTickets from './HomeTickets';
 import {
   loopingSlides,
   relatedFromWhy,
@@ -382,7 +386,7 @@ describe('select card watched control', () => {
     poster: 'zodiac.jpg',
   };
 
-  it('opens Liked, Meh, Nope, and Log Today from Watched?', () => {
+  it('opens Liked, Meh, Nope from Watched? with Log Today below as a separate flow', () => {
     const html = renderToString(
       React.createElement(SelectCard, {
         film,
@@ -399,6 +403,9 @@ describe('select card watched control', () => {
     expect(html).toContain('Watched?');
     expect(html).toContain('log-today-1');
     expect(html).toContain('Log Today');
+    expect(html).toContain('Add to timeline');
+    expect(html).toContain('grid-cols-3');
+    expect(html).not.toContain('grid-cols-4');
     expect(html).toContain('select-open-movie');
     expect(html).toContain('Liked');
     expect(html).toContain('Meh');
@@ -407,6 +414,10 @@ describe('select card watched control', () => {
     expect(html).not.toContain("It&#x27;s okay");
     expect(html).not.toContain('Not Interested');
     expect(html).not.toContain('Next to Watch');
+    const picker = html.indexOf('data-testid="verdict-picker"');
+    const logToday = html.indexOf('data-testid="log-today-1"');
+    expect(picker).toBeGreaterThan(-1);
+    expect(logToday).toBeGreaterThan(picker);
   });
 
   it('puts Not Interested at the bottom left of the select', () => {
@@ -449,11 +460,37 @@ describe('select card watched control', () => {
     );
 
     expect(html).toContain('data-testid="log-today-picker-1"');
+    expect(html).toContain('Watched today');
+    expect(html).toContain('add to timeline');
     expect(html).toContain('Liked');
     expect(html).toContain('Meh');
     expect(html).toContain('Dislike');
     expect(html).not.toContain("It&#x27;s okay");
     expect(html).not.toContain('Nope');
+  });
+
+  it('keeps Home ticket Log Today off the Liked / Meh / Nope row', () => {
+    const html = renderToString(
+      React.createElement(HomeTickets, {
+        slides: [{ slotId: 0 as const, id: 2, title: 'Zodiac', poster: 'zodiac.jpg' }],
+        art: {},
+        time: '9:40 PM',
+        replacements: {},
+        onOpenMovie: () => {},
+        onVerdict: () => {},
+        onLogToday: () => {},
+        onNotInterested: () => {},
+        onRetry: () => {},
+      }),
+    );
+    const ticketsSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'HomeTickets.tsx'), 'utf8');
+
+    expect(html).toContain('Watched?');
+    expect(html).toContain('data-testid="watched-0"');
+    expect(ticketsSrc).toContain('LogTodayButton');
+    expect(ticketsSrc).not.toContain('extra={{');
+    expect(ticketsSrc.indexOf('<VerdictPicker')).toBeGreaterThan(-1);
+    expect(ticketsSrc.indexOf('<LogTodayButton')).toBeGreaterThan(ticketsSrc.indexOf('<VerdictPicker'));
   });
 
   it('shows loading only in the affected slot and keeps its title', () => {

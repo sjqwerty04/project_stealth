@@ -13,7 +13,7 @@ import { replacingBlocksGenerate } from '../hooks/selectReplacement';
 import { selectSlotLoaderVisible } from './homeStripLogic';
 import type { SelectReplacement, SelectSlotId } from '../hooks/useRecommendation';
 import type { Verdict } from '../lib/library';
-import VerdictPicker from './VerdictPicker';
+import VerdictPicker, { LogTodayButton } from './VerdictPicker';
 import SelectsChaseLoader from './ui/SelectsChaseLoader';
 import FilmLogo from './FilmLogo';
 
@@ -166,6 +166,9 @@ export function SelectCard({
           data-testid={`log-today-picker-${film.slotId}`}
           className="relative z-30 border-x border-b border-line bg-base-2 p-3"
         >
+          <p className="mb-2 font-spec text-[10px] uppercase tracking-widest text-fg-3">
+            Watched today · add to timeline
+          </p>
           <VerdictPicker
             value={null}
             onChange={onLogVerdict}
@@ -186,11 +189,11 @@ export function SelectCard({
             disabled={loading}
             size="sm"
             labels={WATCHED_LABELS}
-            extra={{
-              label: 'Log Today',
-              testId: `log-today-${film.slotId}`,
-              onClick: onOpenLog,
-            }}
+          />
+          <LogTodayButton
+            testId={`log-today-${film.slotId}`}
+            disabled={loading}
+            onClick={onOpenLog}
           />
         </div>
       ) : null}
